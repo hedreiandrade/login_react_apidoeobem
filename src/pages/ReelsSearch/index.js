@@ -8,8 +8,9 @@ import { getInitialsImage } from "../../ultils/initialsImage";
 import { getVerifyToken } from "../../ultils/verifyToken";
 import { Link, useLocation, useHistory } from 'react-router-dom';
 import { AiFillHeart } from "react-icons/ai";
-import { FaCommentDots, FaTimes, FaPlay } from "react-icons/fa";
+import { FaCommentDots, FaPlay } from "react-icons/fa";
 import { BiRepost } from "react-icons/bi";
+import { BsArrowLeft } from "react-icons/bs";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 
 export default function ReelsSearchPage() {
@@ -385,7 +386,7 @@ export default function ReelsSearchPage() {
         <div className="reels-page">
             <div className="reels-header-overlay">
                 <Button color="link" className="text-white" onClick={() => history.push('/search')}>
-                    <FaTimes size={24} />
+                    <BsArrowLeft size={24} />
                 </Button>
             </div>
 
@@ -499,7 +500,7 @@ export default function ReelsSearchPage() {
                                     <div className="reel-comments-header">
                                         <span>Comments</span>
                                         <button className="reel-comments-close" onClick={() => toggleComments(post.post_id)}>
-                                            <FaTimes />
+                                            <BsArrowLeft />
                                         </button>
                                     </div>
 

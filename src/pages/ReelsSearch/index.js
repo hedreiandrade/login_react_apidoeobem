@@ -58,7 +58,7 @@ export default function ReelsSearchPage() {
     const userId = parseInt(localStorage.getItem('user_id'));
     const token = localStorage.getItem('login_token');
 
-    // ===== Voltar: goBack() reusa a entrada /search do histórico (sem reload) =====
+    // ===== Back: goBack() reuses the /search history entry (no reload) =====
     const handleGoBack = useCallback(() => {
         if (window.history.length > 1) {
             history.goBack();
@@ -378,12 +378,11 @@ export default function ReelsSearchPage() {
         return <button className="reel-follow-btn reel-follow-primary-btn" onClick={() => followUser(targetUserId)}>Follow</button>;
     }, [userId, checkingFollowStatuses, followLoadingStates, followStatuses, followUser, unfollowUser]);
 
+    // ===== Loading state: só o spinner (sem texto, sem botão) =====
     if (!reelsPosts || reelsPosts.length === 0) {
         return (
             <div className="reels-page d-flex flex-column justify-content-center align-items-center">
                 <Spinner color="light" />
-                <p className="text-white mt-3">Carregando...</p>
-                <Button color="primary" className="mt-3" onClick={handleGoBack}>Voltar</Button>
             </div>
         );
     }

@@ -58,6 +58,15 @@ export default function ReelsSearchPage() {
     const userId = parseInt(localStorage.getItem('user_id'));
     const token = localStorage.getItem('login_token');
 
+    // ===== Voltar: goBack() reusa a entrada /search do histórico (sem reload) =====
+    const handleGoBack = useCallback(() => {
+        if (window.history.length > 1) {
+            history.goBack();
+        } else {
+            history.push('/search');
+        }
+    }, [history]);
+
     const isValidPhoto = useCallback((photo) => {
         return photo && photo.trim() !== '' && photo !== 'null' && photo !== 'undefined';
     }, []);
@@ -132,7 +141,6 @@ export default function ReelsSearchPage() {
         return () => { isMountedRef.current = false; };
     }, []);
 
-    // Scroll inicial: só "pula" ao post clicado, sem animação
     useLayoutEffect(() => {
         if (hasInitialScrolled.current) return;
 
@@ -169,7 +177,6 @@ export default function ReelsSearchPage() {
         });
     }, [startIndex, reelsPosts, isReady]);
 
-    // Fallback: se algo travar, libera o container
     useEffect(() => {
         if (isReady) return;
         const t = setTimeout(() => {
@@ -181,7 +188,6 @@ export default function ReelsSearchPage() {
         return () => clearTimeout(t);
     }, [isReady]);
 
-    // Autoplay on visible
     useEffect(() => {
         const observer = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
@@ -377,7 +383,7 @@ export default function ReelsSearchPage() {
             <div className="reels-page d-flex flex-column justify-content-center align-items-center">
                 <Spinner color="light" />
                 <p className="text-white mt-3">Carregando...</p>
-                <Button color="primary" className="mt-3" onClick={() => history.push('/search')}>Voltar</Button>
+                <Button color="primary" className="mt-3" onClick={handleGoBack}>Voltar</Button>
             </div>
         );
     }
@@ -385,7 +391,7 @@ export default function ReelsSearchPage() {
     return (
         <div className="reels-page">
             <div className="reels-header-overlay">
-                <Button color="link" className="text-white" onClick={() => history.push('/search')}>
+                <Button color="link" className="text-white" onClick={handleGoBack}>
                     <BsArrowLeft size={24} />
                 </Button>
             </div>

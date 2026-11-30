@@ -11,6 +11,21 @@ import { getVerifyToken } from "../../ultils/verifyToken";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 import { FaPlay, FaSearch } from "react-icons/fa";
 
+const MURAL_CACHE_KEY = 'search_mural_cache_v1';
+const SCROLL_KEY = 'search_mural_scroll_y';
+const PAGE_SIZE = 12;
+
+const getCachedMural = () => {
+    try {
+        const raw = sessionStorage.getItem(MURAL_CACHE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+};
+
 export default function Search() {
     const history = useHistory();
     useExpireToken();
@@ -23,14 +38,20 @@ export default function Search() {
     const [error, setError] = useState('');
     const [initialLoad, setInitialLoad] = useState(false);
     const [totalPages, setTotalPages] = useState(0);
-    
-    const [muralPosts, setMuralPosts] = useState([]);
-    const [muralPage, setMuralPage] = useState(1);
+
+    // === Mural com cache (para restaurar scroll após goBack) ===
+    const initialCached = getCachedMural();
+    const [muralPosts, setMuralPosts] = useState(initialCached);
+    const [muralPage, setMuralPage] = useState(
+        initialCached.length > 0 ? Math.max(1, Math.ceil(initialCached.length / PAGE_SIZE)) : 1
+    );
     const [muralHasMore, setMuralHasMore] = useState(true);
     const [muralLoading, setMuralLoading] = useState(false);
 
     const observer = useRef();
     const muralObserver = useRef();
+    // Se veio do cache, não busca de novo na primeira renderização
+    const skipFirstFetchRef = useRef(initialCached.length > 0);
 
     const name = localStorage.getItem('name') || 'User';
     const rawPhoto = localStorage.getItem('photo');
@@ -42,6 +63,62 @@ export default function Search() {
     const user = {
         photo: isValidPhoto(rawPhoto) ? rawPhoto : getInitialsImage(name)
     };
+
+    // === Desliga restauração automática do browser (evita scroll animado) ===
+    useEffect(() => {
+        if ('scrollRestoration' in window.history) {
+            window.history.scrollRestoration = 'manual';
+        }
+    }, []);
+
+    // === Restaura scroll ao remontar (volta do reels) — INSTANTÂNEO ===
+    useEffect(() => {
+        const saved = sessionStorage.getItem(SCROLL_KEY);
+        if (!saved) return;
+
+        const y = parseInt(saved, 10);
+        sessionStorage.removeItem(SCROLL_KEY);
+
+        // Desliga qualquer scroll-behavior:smooth herdado de CSS global
+        const html = document.documentElement;
+        const body = document.body;
+        const prevHtml = html.style.scrollBehavior;
+        const prevBody = body.style.scrollBehavior;
+        html.style.scrollBehavior = 'auto';
+        body.style.scrollBehavior = 'auto';
+
+        const applyScroll = () => {
+            // 'instant' força salto direto; fallback 'auto' para navegadores antigos
+            try {
+                window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+            } catch {
+                window.scrollTo(0, y);
+            }
+        };
+
+        // 2 rAFs garantem que o layout (com cache) já foi calculado
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                applyScroll();
+                // segunda tentativa caso algo (fonte/layout) altere a altura
+                setTimeout(applyScroll, 30);
+                // devolve o comportamento original depois de assentar
+                setTimeout(() => {
+                    html.style.scrollBehavior = prevHtml;
+                    body.style.scrollBehavior = prevBody;
+                }, 80);
+            });
+        });
+    }, []);
+
+    // === Persiste mural no cache (para próxima volta ser instantânea) ===
+    useEffect(() => {
+        if (muralPosts.length > 0) {
+            try {
+                sessionStorage.setItem(MURAL_CACHE_KEY, JSON.stringify(muralPosts));
+            } catch {}
+        }
+    }, [muralPosts]);
 
     // --- BUSCA DE USUÁRIOS ---
     const performSearch = useCallback(async (term, pageNum = 1, append = false) => {
@@ -70,7 +147,7 @@ export default function Search() {
                 if (append) {
                     setSearchResults(prev => {
                         const existingIds = new Set(prev.map(u => u.id || u.user_id));
-                        const newUniqueUsers = response.data.data.filter(u => 
+                        const newUniqueUsers = response.data.data.filter(u =>
                             !existingIds.has(u.id || u.user_id)
                         );
                         return [...prev, ...newUniqueUsers];
@@ -163,7 +240,7 @@ export default function Search() {
                     const newPosts = response.data.data.filter(p => !existingIds.has(p.post_id));
                     return [...prev, ...newPosts];
                 });
-                
+
                 if (pageNum >= (response.data.last_page || 1)) {
                     setMuralHasMore(false);
                 }
@@ -176,6 +253,11 @@ export default function Search() {
     }, [muralPage, muralLoading]);
 
     useEffect(() => {
+        // Se veio do cache, pula o primeiro fetch (a próxima página virá no scroll)
+        if (skipFirstFetchRef.current) {
+            skipFirstFetchRef.current = false;
+            return;
+        }
         if (muralHasMore) {
             fetchMural(muralPage);
         }
@@ -197,6 +279,11 @@ export default function Search() {
     }, [muralLoading, muralHasMore]);
 
     const handleOpenMuralPost = (index) => {
+        // Salva a posição atual do scroll ANTES de navegar
+        try {
+            sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+        } catch {}
+
         history.push({
             pathname: '/reels-search',
             state: { initialPosts: muralPosts, startIndex: index }
@@ -211,7 +298,7 @@ export default function Search() {
     return (
         <div className="search-page-wrapper">
             <SocialHeader user={user} />
-            
+
             <div className="search-top-bar">
                 <div className="search-input-wrapper">
                     <FaSearch className="search-icon" />
@@ -234,11 +321,11 @@ export default function Search() {
                 {searchTerm && (
                     <div className="user-search-results">
                         {error && <Alert color="danger">{error}</Alert>}
-                        
+
                         {initialLoad && searchResults.length > 0 && (
                             <div className="search-info mb-2 px-3">
                                 <small className="text-muted">
-                                    Found {searchResults.length} results 
+                                    Found {searchResults.length} results
                                     {totalPages > 1 && ` • Page ${page} of ${totalPages}`}
                                 </small>
                             </div>
@@ -247,7 +334,7 @@ export default function Search() {
                         {initialLoad && searchResults.length === 0 && !loading && (
                             <Alert color="info" fade={false} className="text-center mx-3 mt-3">No users found for "{searchTerm}"</Alert>
                         )}
-                        
+
                         {searchResults.map((user, index) => {
                             const isLastItem = index === searchResults.length - 1;
                             const userPhoto = isValidPhoto(user.photo) ? user.photo : getInitialsImage(user.name);
@@ -275,37 +362,37 @@ export default function Search() {
                         {muralPosts.map((post, index) => {
                             const isLast = index === muralPosts.length - 1;
                             const isVideo = isVideoMedia(post.media_link);
-                            
+
                             return (
-                                <div 
-                                    key={post.post_id} 
+                                <div
+                                    key={post.post_id}
                                     className="mural-item"
                                     ref={isLast ? lastMuralRef : null}
                                     onClick={() => handleOpenMuralPost(index)}
                                 >
                                     {isVideo ? (
                                         <>
-                                            <video 
-                                                src={post.media_link} 
-                                                className="mural-media" 
-                                                muted 
+                                            <video
+                                                src={post.media_link}
+                                                className="mural-media"
+                                                muted
                                                 onError={(e) => e.target.parentElement.classList.add('media-error')}
                                             />
                                             <div className="mural-video-icon"><FaPlay size={20} color="#fff" /></div>
                                         </>
                                     ) : (
-                                        <img 
-                                            src={post.media_link} 
-                                            className="mural-media" 
-                                            alt="Post" 
-                                            loading="lazy" 
+                                        <img
+                                            src={post.media_link}
+                                            className="mural-media"
+                                            alt="Post"
+                                            loading="lazy"
                                             onError={(e) => e.target.parentElement.classList.add('media-error')}
                                         />
                                     )}
                                 </div>
                             );
                         })}
-                        
+
                         {muralLoading && (
                             <div className="w-100 text-center py-4" style={{ gridColumn: '1 / -1' }}>
                                 <Spinner color="primary" />

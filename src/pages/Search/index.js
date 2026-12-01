@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useLayoutEffect } from 'react';
 import SocialHeader from '../../components/SocialHeader';
 import Footer from '../../components/Footer';
 import { Alert, Spinner } from 'reactstrap';
@@ -23,6 +23,14 @@ const getCachedMural = () => {
         return Array.isArray(parsed) ? parsed : [];
     } catch {
         return [];
+    }
+};
+
+const jumpTo = (top) => {
+    try {
+        window.scrollTo({ top, left: 0, behavior: 'instant' });
+    } catch {
+        window.scrollTo(0, top);
     }
 };
 
@@ -52,6 +60,8 @@ export default function Search() {
     const muralObserver = useRef();
     // Se veio do cache, não busca de novo na primeira renderização
     const skipFirstFetchRef = useRef(initialCached.length > 0);
+    // Marca se estamos saindo da página para o Reels (para preservar o scroll)
+    const goingToReelsRef = useRef(false);
 
     const name = localStorage.getItem('name') || 'User';
     const rawPhoto = localStorage.getItem('photo');
@@ -64,51 +74,64 @@ export default function Search() {
         photo: isValidPhoto(rawPhoto) ? rawPhoto : getInitialsImage(name)
     };
 
-    // === Desliga restauração automática do browser (evita scroll animado) ===
-    useEffect(() => {
+    // === SCROLL: só restaura quando VOLTA do Reels; senão, força o topo ===
+    useLayoutEffect(() => {
+        // Desliga restauração automática do browser
         if ('scrollRestoration' in window.history) {
             window.history.scrollRestoration = 'manual';
         }
-    }, []);
 
-    // === Restaura scroll ao remontar (volta do reels) — INSTANTÂNEO ===
-    useEffect(() => {
         const saved = sessionStorage.getItem(SCROLL_KEY);
-        if (!saved) return;
+        // 'POP' = voltou pelo histórico (botão voltar, vindo do Reels)
+        const shouldRestore = history.action === 'POP' && !!saved;
 
-        const y = parseInt(saved, 10);
+        if (!shouldRestore) {
+            // Veio da Home (ou de qualquer outra aba) -> começa no TOPO
+            sessionStorage.removeItem(SCROLL_KEY);
+
+            jumpTo(0);
+            // Reforços: após layout e após possível carga de conteúdo
+            requestAnimationFrame(() => jumpTo(0));
+            setTimeout(() => jumpTo(0), 40);
+            return;
+        }
+
+        // Veio de VOLTA do Reels -> restaura a posição salva (instantâneo)
+        const y = parseInt(saved, 10) || 0;
         sessionStorage.removeItem(SCROLL_KEY);
 
-        // Desliga qualquer scroll-behavior:smooth herdado de CSS global
         const html = document.documentElement;
         const body = document.body;
         const prevHtml = html.style.scrollBehavior;
         const prevBody = body.style.scrollBehavior;
+        // Evita qualquer scroll-behavior:smooth herdado de CSS global
         html.style.scrollBehavior = 'auto';
         body.style.scrollBehavior = 'auto';
 
-        const applyScroll = () => {
-            // 'instant' força salto direto; fallback 'auto' para navegadores antigos
-            try {
-                window.scrollTo({ top: y, left: 0, behavior: 'instant' });
-            } catch {
-                window.scrollTo(0, y);
-            }
-        };
+        const applyScroll = () => jumpTo(y);
 
         // 2 rAFs garantem que o layout (com cache) já foi calculado
         requestAnimationFrame(() => {
             requestAnimationFrame(() => {
                 applyScroll();
-                // segunda tentativa caso algo (fonte/layout) altere a altura
                 setTimeout(applyScroll, 30);
-                // devolve o comportamento original depois de assentar
                 setTimeout(() => {
                     html.style.scrollBehavior = prevHtml;
                     body.style.scrollBehavior = prevBody;
                 }, 80);
             });
         });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // === Limpa a posição salva ao sair da Search SEM ser para o Reels ===
+    useEffect(() => {
+        return () => {
+            if (!goingToReelsRef.current) {
+                try { sessionStorage.removeItem(SCROLL_KEY); } catch { /* ignore */ }
+            }
+            goingToReelsRef.current = false;
+        };
     }, []);
 
     // === Persiste mural no cache (para próxima volta ser instantânea) ===
@@ -116,7 +139,7 @@ export default function Search() {
         if (muralPosts.length > 0) {
             try {
                 sessionStorage.setItem(MURAL_CACHE_KEY, JSON.stringify(muralPosts));
-            } catch {}
+            } catch { /* ignore */ }
         }
     }, [muralPosts]);
 
@@ -279,10 +302,11 @@ export default function Search() {
     }, [muralLoading, muralHasMore]);
 
     const handleOpenMuralPost = (index) => {
-        // Salva a posição atual do scroll ANTES de navegar
+        // Marca que estamos indo para o Reels -> preserva a posição salva
+        goingToReelsRef.current = true;
         try {
             sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
-        } catch {}
+        } catch { /* ignore */ }
 
         history.push({
             pathname: '/reels-search',

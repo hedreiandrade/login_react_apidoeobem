@@ -593,7 +593,7 @@ export default function ReelsPage() {
                 return;
             }
 
-            const response = await apiFeed.get(`/comments/${postId}/${pageNum}/5`, {
+            const response = await apiFeed.get(`/comments/${userId}/${postId}/${pageNum}/5`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
 
@@ -618,7 +618,7 @@ export default function ReelsPage() {
                 setCommentsLoading(prev => ({ ...prev, [postId]: false }));
             }
         }
-    }, [token]);
+    }, [token, userId]);
 
     const toggleComments = useCallback(async (postId) => {
         if (expandedComments[postId]) {

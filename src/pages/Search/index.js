@@ -33,6 +33,9 @@ export default function Search() {
     const history = useHistory();
     useExpireToken();
 
+    // Pega o ID do usuário logado
+    const userId = parseInt(localStorage.getItem('user_id'));
+
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [page, setPage] = useState(1);
@@ -147,7 +150,6 @@ export default function Search() {
             const isValid = await getVerifyToken(token);
             if (!isValid) { window.location.href = "/"; return; }
 
-            const userId = parseInt(localStorage.getItem('user_id'));
             const response = await apiFeed.get(
                 `/search/${userId}/${encodeURIComponent(term)}/${pageNum}/5`,
                 { headers: { Authorization: `Bearer ${token}` } }
@@ -174,7 +176,7 @@ export default function Search() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [userId]);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -237,7 +239,7 @@ export default function Search() {
             const isValid = await getVerifyToken(token);
             if (!isValid) { window.location.href = "/"; return; }
 
-            const response = await apiFeed.get(`/searchMural/${pageNum}/${PAGE_SIZE}`, {
+            const response = await apiFeed.get(`/searchMural/${userId}/${pageNum}/${PAGE_SIZE}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
 
@@ -256,11 +258,12 @@ export default function Search() {
             }
         } catch (err) {
             console.error("Erro ao carregar mural:", err);
+            setMuralHasMore(false); // Previne loop infinito caso a API dê erro
         } finally {
             muralLoadingRef.current = false;
             setMuralLoading(false);
         }
-    }, []);
+    }, [userId]);
 
     useEffect(() => {
         if (muralHasMore) {

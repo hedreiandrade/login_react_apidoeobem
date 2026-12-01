@@ -88,7 +88,8 @@ export default function ReelsSearchPage() {
             const isValid = await getVerifyToken(token);
             if (!isValid && isMountedRef.current) { window.location.href = "/"; return; }
 
-            const response = await apiFeed.get(`/searchMural/${pageNum}/12`, {
+            // URL atualizada com o userId
+            const response = await apiFeed.get(`/searchMural/${userId}/${pageNum}/12`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
 
@@ -108,7 +109,7 @@ export default function ReelsSearchPage() {
         } finally {
             if (isMountedRef.current) setLoading(false);
         }
-    }, [token, loading]);
+    }, [token, loading, userId]); // Agora o userId é uma dependência real
 
     useEffect(() => {
         if (initialPosts.length > 0 && page === 1) {
@@ -281,7 +282,11 @@ export default function ReelsSearchPage() {
             const endpoint = isCurrentlyLiked ? '/unLike' : '/like';
             const response = await apiFeed.post(endpoint, { post_id: postId, user_id: userId }, { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
             if (isMountedRef.current && response.data.status !== 401) {
-                setReelsPosts(prev => prev.map(post => post.post_id === postId ? { ...post, number_likes: isCurrentlyLiked ? currentLikes - 1 : currentLikes + 1, user_has_liked: !isCurrentlyLiked } : post));
+                setReelsPosts(prev => prev.map(post => post.post_id === postId ? { 
+                    ...post, 
+                    number_likes: isCurrentlyLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1, 
+                    user_has_liked: !isCurrentlyLiked 
+                } : post));
             }
         } catch (err) { if (isMountedRef.current) setError('Failed to like'); }
         finally { if (isMountedRef.current) setLikingPosts(prev => ({ ...prev, [postId]: false })); }
@@ -409,7 +414,13 @@ export default function ReelsSearchPage() {
                     const displayPhoto = isRepost ? post.original_user_photo : post.photo;
                     const photo = isValidPhoto(displayPhoto) ? displayPhoto : getInitialsImage(displayName);
 
-                    const hasLiked = post.user_has_liked === 1 || post.user_has_liked === true;
+                    // Verificação robusta para o status de Like (sem `==` para o ESLint)
+                    const hasLiked = 
+                        post.user_has_liked === 1 || 
+                        post.user_has_liked === '1' || 
+                        post.user_has_liked === true || 
+                        post.user_has_liked === 'true';
+                    
                     const isLiking = likingPosts[post.post_id] || false;
                     const isCommenting = commentingPosts[post.post_id] || false;
                     const isCommentsExpanded = expandedComments[post.post_id] || false;

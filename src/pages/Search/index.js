@@ -13,7 +13,7 @@ import { FaPlay, FaSearch } from "react-icons/fa";
 
 const MURAL_CACHE_KEY = 'search_mural_cache_v1';
 const SCROLL_KEY = 'search_mural_scroll_y';
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 5;
 
 const getCachedMural = () => {
     try {
@@ -21,17 +21,12 @@ const getCachedMural = () => {
         if (!raw) return [];
         const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
+    } catch { return []; }
 };
 
 const jumpTo = (top) => {
-    try {
-        window.scrollTo({ top, left: 0, behavior: 'instant' });
-    } catch {
-        window.scrollTo(0, top);
-    }
+    try { window.scrollTo({ top, left: 0, behavior: 'instant' }); }
+    catch { window.scrollTo(0, top); }
 };
 
 export default function Search() {
@@ -47,84 +42,81 @@ export default function Search() {
     const [initialLoad, setInitialLoad] = useState(false);
     const [totalPages, setTotalPages] = useState(0);
 
-    // === Mural com cache (para restaurar scroll após goBack) ===
-    const initialCached = getCachedMural();
+    // ===== mural =====
+    const isReturningFromReels = !!sessionStorage.getItem(SCROLL_KEY);
+    const initialCached = isReturningFromReels ? getCachedMural() : [];
+    
+    if (!isReturningFromReels) {
+        try { sessionStorage.removeItem(MURAL_CACHE_KEY); } catch { /* ignore */ }
+    }
+
     const [muralPosts, setMuralPosts] = useState(initialCached);
     const [muralPage, setMuralPage] = useState(
-        initialCached.length > 0 ? Math.max(1, Math.ceil(initialCached.length / PAGE_SIZE)) : 1
+        initialCached.length > 0 ? Math.floor(initialCached.length / PAGE_SIZE) + 1 : 1
     );
     const [muralHasMore, setMuralHasMore] = useState(true);
     const [muralLoading, setMuralLoading] = useState(false);
 
+    // Inicia invisível APENAS se estiver voltando do Reels
+    const [isRestoringScroll, setIsRestoringScroll] = useState(isReturningFromReels);
+
     const observer = useRef();
-    const muralObserver = useRef();
-    // Se veio do cache, não busca de novo na primeira renderização
-    const skipFirstFetchRef = useRef(initialCached.length > 0);
-    // Marca se estamos saindo da página para o Reels (para preservar o scroll)
+    const sentinelObserver = useRef();
+    const muralLoadingRef = useRef(false);
     const goingToReelsRef = useRef(false);
 
     const name = localStorage.getItem('name') || 'User';
     const rawPhoto = localStorage.getItem('photo');
 
-    const isValidPhoto = (photo) => {
-        return photo && photo.trim() !== '' && photo !== 'null' && photo !== 'undefined';
-    };
+    const isValidPhoto = (photo) =>
+        photo && photo.trim() !== '' && photo !== 'null' && photo !== 'undefined';
 
     const user = {
         photo: isValidPhoto(rawPhoto) ? rawPhoto : getInitialsImage(name)
     };
 
-    // === SCROLL: só restaura quando VOLTA do Reels; senão, força o topo ===
+    // ===== scroll restore (tentativas a cada 10ms) =====
     useLayoutEffect(() => {
-        // Desliga restauração automática do browser
         if ('scrollRestoration' in window.history) {
             window.history.scrollRestoration = 'manual';
         }
+        
+        // Remove travas de scroll que o Reels possa ter deixado
+        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
 
-        const saved = sessionStorage.getItem(SCROLL_KEY);
-        // 'POP' = voltou pelo histórico (botão voltar, vindo do Reels)
-        const shouldRestore = history.action === 'POP' && !!saved;
-
-        if (!shouldRestore) {
-            // Veio da Home (ou de qualquer outra aba) -> começa no TOPO
-            sessionStorage.removeItem(SCROLL_KEY);
-
-            jumpTo(0);
-            // Reforços: após layout e após possível carga de conteúdo
-            requestAnimationFrame(() => jumpTo(0));
-            setTimeout(() => jumpTo(0), 40);
+        const savedY = sessionStorage.getItem(SCROLL_KEY);
+        
+        if (!savedY) {
+            setIsRestoringScroll(false);
             return;
         }
 
-        // Veio de VOLTA do Reels -> restaura a posição salva (instantâneo)
-        const y = parseInt(saved, 10) || 0;
-        sessionStorage.removeItem(SCROLL_KEY);
+        const targetY = parseInt(savedY, 10) || 0;
 
-        const html = document.documentElement;
-        const body = document.body;
-        const prevHtml = html.style.scrollBehavior;
-        const prevBody = body.style.scrollBehavior;
-        // Evita qualquer scroll-behavior:smooth herdado de CSS global
-        html.style.scrollBehavior = 'auto';
-        body.style.scrollBehavior = 'auto';
+        let attempts = 0;
+        const maxAttempts = 300; // Tenta por até 3 segundos
+        
+        const interval = setInterval(() => {
+            attempts++;
+            jumpTo(targetY);
 
-        const applyScroll = () => jumpTo(y);
-
-        // 2 rAFs garantem que o layout (com cache) já foi calculado
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                applyScroll();
-                setTimeout(applyScroll, 30);
+            // Se chegou na posição exata ou esgotou as tentativas
+            if (Math.abs(window.scrollY - targetY) <= 5 || attempts >= maxAttempts) {
+                clearInterval(interval);
+                
+                // Dá 50ms para o navegador "pintar" a tela e depois mostra
                 setTimeout(() => {
-                    html.style.scrollBehavior = prevHtml;
-                    body.style.scrollBehavior = prevBody;
-                }, 80);
-            });
-        });
+                    setIsRestoringScroll(false);
+                    sessionStorage.removeItem(SCROLL_KEY);
+                }, 50);
+            }
+        }, 10);
+
+        return () => clearInterval(interval);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // === Limpa a posição salva ao sair da Search SEM ser para o Reels ===
     useEffect(() => {
         return () => {
             if (!goingToReelsRef.current) {
@@ -134,16 +126,13 @@ export default function Search() {
         };
     }, []);
 
-    // === Persiste mural no cache (para próxima volta ser instantânea) ===
     useEffect(() => {
         if (muralPosts.length > 0) {
-            try {
-                sessionStorage.setItem(MURAL_CACHE_KEY, JSON.stringify(muralPosts));
-            } catch { /* ignore */ }
+            try { sessionStorage.setItem(MURAL_CACHE_KEY, JSON.stringify(muralPosts)); } catch { /* ignore */ }
         }
     }, [muralPosts]);
 
-    // --- BUSCA DE USUÁRIOS ---
+    // ===== busca de usuários =====
     const performSearch = useCallback(async (term, pageNum = 1, append = false) => {
         if (!term.trim()) {
             setSearchResults([]);
@@ -151,28 +140,25 @@ export default function Search() {
             setInitialLoad(false);
             return;
         }
-
         setLoading(true);
         setError('');
         try {
             const token = localStorage.getItem('login_token');
             const isValid = await getVerifyToken(token);
-            if (!isValid) {
-                window.location.href = "/";
-                return;
-            }
+            if (!isValid) { window.location.href = "/"; return; }
+
             const userId = parseInt(localStorage.getItem('user_id'));
-            const response = await apiFeed.get(`/search/${userId}/${encodeURIComponent(term)}/${pageNum}/5`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            const response = await apiFeed.get(
+                `/search/${userId}/${encodeURIComponent(term)}/${pageNum}/5`,
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
 
             if (response.data && response.data.data) {
                 if (append) {
                     setSearchResults(prev => {
                         const existingIds = new Set(prev.map(u => u.id || u.user_id));
                         const newUniqueUsers = response.data.data.filter(u =>
-                            !existingIds.has(u.id || u.user_id)
-                        );
+                            !existingIds.has(u.id || u.user_id));
                         return [...prev, ...newUniqueUsers];
                     });
                 } else {
@@ -241,73 +227,72 @@ export default function Search() {
         setHasMore(false);
     };
 
-    // --- MURAL DE POSTS ---
-    const fetchMural = useCallback(async (pageNum = muralPage) => {
-        if (muralLoading) return;
+    // ===== MURAL: Paginação 5 a 5 =====
+    const fetchMural = useCallback(async (pageNum) => {
+        if (muralLoadingRef.current) return;
+        muralLoadingRef.current = true;
         setMuralLoading(true);
         try {
             const token = localStorage.getItem('login_token');
             const isValid = await getVerifyToken(token);
-            if (!isValid) {
-                window.location.href = "/";
-                return;
-            }
+            if (!isValid) { window.location.href = "/"; return; }
 
-            const response = await apiFeed.get(`/searchMural/${pageNum}/12`, {
+            const response = await apiFeed.get(`/searchMural/${pageNum}/${PAGE_SIZE}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
 
             if (response.data && response.data.data) {
+                const items = response.data.data;
+                
                 setMuralPosts(prev => {
                     const existingIds = new Set(prev.map(p => p.post_id));
-                    const newPosts = response.data.data.filter(p => !existingIds.has(p.post_id));
+                    const newPosts = items.filter(p => !existingIds.has(p.post_id));
                     return [...prev, ...newPosts];
                 });
 
-                if (pageNum >= (response.data.last_page || 1)) {
+                if (pageNum >= (response.data.last_page || 1) || items.length === 0) {
                     setMuralHasMore(false);
                 }
             }
         } catch (err) {
             console.error("Erro ao carregar mural:", err);
         } finally {
+            muralLoadingRef.current = false;
             setMuralLoading(false);
         }
-    }, [muralPage, muralLoading]);
+    }, []);
 
     useEffect(() => {
-        // Se veio do cache, pula o primeiro fetch (a próxima página virá no scroll)
-        if (skipFirstFetchRef.current) {
-            skipFirstFetchRef.current = false;
-            return;
-        }
         if (muralHasMore) {
             fetchMural(muralPage);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [muralPage]);
 
-    const lastMuralRef = useCallback(node => {
-        if (muralLoading) return;
-        if (muralObserver.current) muralObserver.current.disconnect();
+    const sentinelRef = useCallback(node => {
+        if (muralLoading || !muralHasMore) {
+            if (sentinelObserver.current) sentinelObserver.current.disconnect();
+            return;
+        }
+        if (sentinelObserver.current) sentinelObserver.current.disconnect();
 
-        requestAnimationFrame(() => {
-            muralObserver.current = new IntersectionObserver(entries => {
-                if (entries[0].isIntersecting && muralHasMore) {
-                    setMuralPage(prev => prev + 1);
-                }
-            }, { rootMargin: '300px', threshold: 0.1 });
-            if (node) muralObserver.current.observe(node);
-        });
+        sentinelObserver.current = new IntersectionObserver(entries => {
+            if (entries[0].isIntersecting && !muralLoadingRef.current) {
+                setMuralPage(prev => prev + 1);
+            }
+        }, { rootMargin: '300px', threshold: 0.1 });
+
+        if (node) sentinelObserver.current.observe(node);
     }, [muralLoading, muralHasMore]);
 
     const handleOpenMuralPost = (index) => {
-        // Marca que estamos indo para o Reels -> preserva a posição salva
         goingToReelsRef.current = true;
-        try {
-            sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+        
+        // Salva a posição EXATA do scroll global no momento do clique
+        try { 
+            sessionStorage.setItem(SCROLL_KEY, String(window.scrollY)); 
         } catch { /* ignore */ }
-
+        
         history.push({
             pathname: '/reels-search',
             state: { initialPosts: muralPosts, startIndex: index }
@@ -320,7 +305,13 @@ export default function Search() {
     };
 
     return (
-        <div className="search-page-wrapper">
+        <div 
+            className="search-page-wrapper"
+            style={{ 
+                opacity: isRestoringScroll ? 0 : 1,
+                transition: 'opacity 0.15s ease-in'
+            }}
+        >
             <SocialHeader user={user} />
 
             <div className="search-top-bar">
@@ -356,20 +347,25 @@ export default function Search() {
                         )}
 
                         {initialLoad && searchResults.length === 0 && !loading && (
-                            <Alert color="info" fade={false} className="text-center mx-3 mt-3">No users found for "{searchTerm}"</Alert>
+                            <Alert color="info" fade={false} className="text-center mx-3 mt-3">
+                                No users found for "{searchTerm}"
+                            </Alert>
                         )}
 
                         {searchResults.map((user, index) => {
                             const isLastItem = index === searchResults.length - 1;
                             const userPhoto = isValidPhoto(user.photo) ? user.photo : getInitialsImage(user.name);
                             return (
-                                <div key={`${user.id || user.user_id}-${index}`} ref={isLastItem ? lastResultRef : null} className="search-result-item">
+                                <div key={`${user.id || user.user_id}-${index}`}
+                                     ref={isLastItem ? lastResultRef : null}
+                                     className="search-result-item">
                                     <Link to={`/profile/${user.id || user.user_id}`} className="search-result-link">
                                         <img src={userPhoto} alt={user.name} className="search-result-photo" />
                                         <div className="search-result-info">
                                             <div className="search-result-header">
                                                 <span className="search-result-name">{user.name}</span>
-                                                {user.verified_profile === true && <RiVerifiedBadgeFill className="verified-badge" size={14} />}
+                                                {user.verified_profile === true &&
+                                                    <RiVerifiedBadgeFill className="verified-badge" size={14} />}
                                             </div>
                                             {user.email && <span className="search-result-email">{user.email}</span>}
                                         </div>
@@ -382,47 +378,49 @@ export default function Search() {
                 )}
 
                 {!searchTerm && (
-                    <div className="search-mural-grid">
-                        {muralPosts.map((post, index) => {
-                            const isLast = index === muralPosts.length - 1;
-                            const isVideo = isVideoMedia(post.media_link);
-
-                            return (
-                                <div
-                                    key={post.post_id}
-                                    className="mural-item"
-                                    ref={isLast ? lastMuralRef : null}
-                                    onClick={() => handleOpenMuralPost(index)}
-                                >
-                                    {isVideo ? (
-                                        <>
-                                            <video
+                    <>
+                        <div className="search-mural-grid">
+                            {muralPosts.map((post, index) => {
+                                const isVideo = isVideoMedia(post.media_link);
+                                return (
+                                    <div
+                                        key={post.post_id}
+                                        className="mural-item"
+                                        onClick={() => handleOpenMuralPost(index)}
+                                    >
+                                        {isVideo ? (
+                                            <>
+                                                <video
+                                                    src={post.media_link}
+                                                    className="mural-media"
+                                                    muted
+                                                />
+                                                <div className="mural-video-icon">
+                                                    <FaPlay size={20} color="#fff" />
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <img
                                                 src={post.media_link}
                                                 className="mural-media"
-                                                muted
-                                                onError={(e) => e.target.parentElement.classList.add('media-error')}
+                                                alt="Post"
                                             />
-                                            <div className="mural-video-icon"><FaPlay size={20} color="#fff" /></div>
-                                        </>
-                                    ) : (
-                                        <img
-                                            src={post.media_link}
-                                            className="mural-media"
-                                            alt="Post"
-                                            loading="lazy"
-                                            onError={(e) => e.target.parentElement.classList.add('media-error')}
-                                        />
-                                    )}
-                                </div>
-                            );
-                        })}
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {muralHasMore && (
+                            <div ref={sentinelRef} style={{ height: 10, width: '100%', marginTop: 10 }} />
+                        )}
 
                         {muralLoading && (
-                            <div className="w-100 text-center py-4" style={{ gridColumn: '1 / -1' }}>
+                            <div className="w-100 text-center py-4">
                                 <Spinner color="primary" />
                             </div>
                         )}
-                    </div>
+                    </>
                 )}
             </div>
 

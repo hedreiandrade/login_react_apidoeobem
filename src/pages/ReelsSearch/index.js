@@ -547,10 +547,13 @@ export default function ReelsSearchPage() {
                                     <div className="reel-comment-form">
                                         <Input
                                             type="textarea"
-                                            value={currentCommentText}
-                                            onChange={e => setCommentTexts(prev => ({ ...prev, [post.post_id]: e.target.value }))}
+                                            value={currentCommentText || ''}
+                                            onChange={(e) => {
+                                                const val = e?.target?.value ?? '';
+                                                setCommentTexts(prev => ({ ...prev, [post.post_id]: val }));
+                                            }}
                                             placeholder="Add a comment..."
-                                            rows="1"
+                                            rows={1}
                                             className="reel-comment-input"
                                         />
                                         <Button color="primary" size="sm" onClick={() => handleAddComment(post.post_id)} disabled={!currentCommentText.trim() || isCommenting} className="reel-comment-submit">

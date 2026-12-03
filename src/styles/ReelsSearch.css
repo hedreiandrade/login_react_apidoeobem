@@ -273,6 +273,27 @@
     z-index: 20;
 }
 
+/* ============================================
+   Botão de deletar comentário
+   ============================================ */
+.reel-comment-delete {
+    background: transparent;
+    border: none;
+    color: #8e8e8e;
+    font-size: 18px;
+    cursor: pointer;
+    line-height: 1;
+    padding: 2px 6px;
+    border-radius: 50%;
+    transition: background 0.15s ease, color 0.15s ease;
+    flex-shrink: 0;
+}
+
+.reel-comment-delete:hover {
+    background: #f0f0f0;
+    color: #dc3545;
+}
+
 @media (max-width: 768px) {
     .reel-actions { right: 10px; bottom: 110px; gap: 18px; }
     .reel-info { left: 12px; right: 80px; bottom: 80px; }

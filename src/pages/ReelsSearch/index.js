@@ -88,7 +88,6 @@ export default function ReelsSearchPage() {
             const isValid = await getVerifyToken(token);
             if (!isValid && isMountedRef.current) { window.location.href = "/"; return; }
 
-            // URL atualizada com o userId
             const response = await apiFeed.get(`/searchMural/${userId}/${pageNum}/12`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -109,7 +108,7 @@ export default function ReelsSearchPage() {
         } finally {
             if (isMountedRef.current) setLoading(false);
         }
-    }, [token, loading, userId]); // Agora o userId é uma dependência real
+    }, [token, loading, userId]);
 
     useEffect(() => {
         if (initialPosts.length > 0 && page === 1) {
@@ -345,6 +344,46 @@ export default function ReelsSearchPage() {
         finally { if (isMountedRef.current) setCommentingPosts(prev => ({ ...prev, [postId]: false })); }
     }, [token, commentTexts, fetchComments, userId]);
 
+    const handleDeleteComment = useCallback(async (postId, commentId) => {
+        try {
+            const isValid = await getVerifyToken(token);
+            if (!isValid && isMountedRef.current) {
+                window.location.href = "/";
+                return;
+            }
+            const response = await apiFeed.delete(`/comments/${commentId}`, {
+                data: { user_id: userId },
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (isMountedRef.current) {
+                if (response.data.status === 401) {
+                    setError('Failed to delete comment');
+                } else {
+                    setCommentsData(prev => ({
+                        ...prev,
+                        [postId]: {
+                            ...prev[postId],
+                            data: prev[postId]?.data?.filter(c => c.id !== commentId) || []
+                        }
+                    }));
+                    setReelsPosts(prev =>
+                        prev.map(post =>
+                            post.post_id === postId
+                                ? { ...post, number_comments: Math.max(0, (post.number_comments || 1) - 1) }
+                                : post
+                        )
+                    );
+                }
+            }
+        } catch (err) {
+            if (isMountedRef.current) setError('Failed to delete comment');
+        }
+    }, [token, userId]);
+
     useEffect(() => {
         if (Object.keys(commentsData).length === 0) return;
 
@@ -383,7 +422,7 @@ export default function ReelsSearchPage() {
         return <button className="reel-follow-btn reel-follow-primary-btn" onClick={() => followUser(targetUserId)}>Follow</button>;
     }, [userId, checkingFollowStatuses, followLoadingStates, followStatuses, followUser, unfollowUser]);
 
-    // ===== Loading state: só o spinner (sem texto, sem botão) =====
+    // ===== Loading state =====
     if (!reelsPosts || reelsPosts.length === 0) {
         return (
             <div className="reels-page d-flex flex-column justify-content-center align-items-center">
@@ -414,7 +453,6 @@ export default function ReelsSearchPage() {
                     const displayPhoto = isRepost ? post.original_user_photo : post.photo;
                     const photo = isValidPhoto(displayPhoto) ? displayPhoto : getInitialsImage(displayName);
 
-                    // Verificação robusta para o status de Like (sem `==` para o ESLint)
                     const hasLiked = 
                         post.user_has_liked === 1 || 
                         post.user_has_liked === '1' || 
@@ -538,6 +576,15 @@ export default function ReelsSearchPage() {
                                                             <p className="reel-comment-text">{comment.comment}</p>
                                                             <small className="reel-comment-date">{new Date(comment.created_at).toLocaleString()}</small>
                                                         </div>
+                                                        {(parseInt(comment.user_id) === userId || parseInt(post.user_id) === userId) && (
+                                                            <button
+                                                                className="reel-comment-delete"
+                                                                onClick={() => handleDeleteComment(post.post_id, comment.id)}
+                                                                title="Delete comment"
+                                                            >
+                                                                ×
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 ))}
 

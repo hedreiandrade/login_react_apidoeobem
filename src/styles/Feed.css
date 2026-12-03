@@ -116,6 +116,7 @@ html {
     margin-bottom: 15px;
     line-height: 1.5;
     color: #333;
+    white-space: pre-wrap;
 }
 
 .post-file-input {
@@ -322,6 +323,7 @@ html {
     margin: 0;
     line-height: 1.4;
     word-wrap: break-word;
+    white-space: pre-wrap;
 }
 
 .comment-date {

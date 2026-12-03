@@ -242,7 +242,7 @@
 .reel-comment-photo { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .reel-comment-content { flex: 1; min-width: 0; }
 .reel-comment-name { font-size: 13px; color: #262626; display: block; }
-.reel-comment-text { font-size: 14px; color: #262626; margin: 0; }
+.reel-comment-text { font-size: 14px; color: #262626; margin: 0; white-space: pre-wrap;}
 .reel-comment-date { font-size: 11px; color: #8e8e8e; }
 
 .reel-comment-form {

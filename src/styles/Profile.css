@@ -303,6 +303,7 @@ html {
     line-height: 1.5;
     color: #555;
     word-wrap: break-word;
+    white-space: pre-wrap;
 }
 
 .media-container {
@@ -435,6 +436,7 @@ html {
     margin: 0;
     line-height: 1.4;
     word-wrap: break-word;
+    white-space: pre-wrap;
 }
 
 .comment-date {

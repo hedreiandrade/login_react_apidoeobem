@@ -75,6 +75,83 @@ export default function ReelsSearchPage() {
         commentsDataRef.current = commentsData;
     }, [commentsData]);
 
+    // transforma URLs em links clicáveis
+    const formatTextWithLinks = useCallback((text) => {
+        if (!text || typeof text !== 'string') return text;
+
+        const urlRegex = /(\b(https?:\/\/|www\.)[^\s]+|\b[\w.-]+\.(com|org|net|br|io|co|info|edu|gov|me|dev|app)[^\s]*)/gi;
+
+        const parts = [];
+        let lastIndex = 0;
+        let match;
+
+        const regex = new RegExp(urlRegex.source, urlRegex.flags);
+        while ((match = regex.exec(text)) !== null) {
+            if (match.index > lastIndex) {
+                parts.push(text.substring(lastIndex, match.index));
+            }
+
+            const url = match[0];
+            const displayUrl = url;
+            let href = url;
+
+            if (url.startsWith('www.')) {
+                href = `https://${url}`;
+            } else if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                href = `https://${url}`;
+            }
+
+            const punctuationRegex = /[.,;!?]+$/;
+            const punctuationMatch = punctuationRegex.exec(url);
+
+            if (punctuationMatch) {
+                const cleanUrl = url.substring(0, punctuationMatch.index);
+                const punctuation = punctuationMatch[0];
+
+                if (cleanUrl.startsWith('www.')) {
+                    href = `https://${cleanUrl}`;
+                } else if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+                    href = `https://${cleanUrl}`;
+                }
+
+                parts.push(
+                    <a
+                        key={`${match.index}-link`}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="reel-text-link"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {cleanUrl}
+                    </a>
+                );
+                parts.push(punctuation);
+            } else {
+                parts.push(
+                    <a
+                        key={`${match.index}-link`}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="reel-text-link"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {displayUrl}
+                    </a>
+                );
+            }
+
+            lastIndex = match.index + match[0].length;
+        }
+
+        if (lastIndex < text.length) {
+            parts.push(text.substring(lastIndex));
+        }
+
+        return parts.length === 0 ? text : parts;
+    }, []);
+
     const isVideoMedia = (link) => {
         if (!link) return false;
         return link.match(/\.(mp4|webm|ogg|mov)$/i) || link.includes('video');
@@ -546,7 +623,11 @@ export default function ReelsSearchPage() {
                                     {renderFollowButton(displayUserId)}
                                 </div>
 
-                                {post.description && <p className="reel-description">{post.description}</p>}
+                                {post.description && (
+                                    <p className="reel-description">
+                                        {formatTextWithLinks(post.description)}
+                                    </p>
+                                )}
                             </div>
 
                             {isCommentsExpanded && (
@@ -573,7 +654,9 @@ export default function ReelsSearchPage() {
                                                                 {comment.name}
                                                                 {comment.verified_profile === true && <RiVerifiedBadgeFill className="verified-badge reel-verified-badge" size={12} />}
                                                             </strong>
-                                                            <p className="reel-comment-text">{comment.comment}</p>
+                                                            <p className="reel-comment-text">
+                                                                {formatTextWithLinks(comment.comment)}
+                                                            </p>
                                                             <small className="reel-comment-date">{new Date(comment.created_at).toLocaleString()}</small>
                                                         </div>
                                                         {(parseInt(comment.user_id) === userId || parseInt(post.user_id) === userId) && (

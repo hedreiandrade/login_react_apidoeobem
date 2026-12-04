@@ -32,6 +32,90 @@ export default function ReelsPage() {
     const [commentsLoading, setCommentsLoading] = useState({});
     const [repostingPosts, setRepostingPosts] = useState({});
 
+    // Descrição "See more" (toggle)
+    const [expandedDescriptions, setExpandedDescriptions] = useState({});
+    // { post_id: true } quando o texto realmente passa de 3 linhas
+    const [truncatedDescriptions, setTruncatedDescriptions] = useState({});
+
+    // proporção real de cada vídeo { post_id: largura/altura } e tamanho da janela
+    const [videoRatios, setVideoRatios] = useState({});
+    const [winSize, setWinSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+
+    useEffect(() => {
+        const onResize = () => setWinSize({ w: window.innerWidth, h: window.innerHeight });
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
+
+    // no desktop o vídeo fica centralizado (object-fit: contain) com barras pretas
+    // nas laterais. Limita a largura do bloco de info até a borda esquerda do vídeo.
+    const getSideSpace = (postId) => {
+        const ratio = videoRatios[postId];
+        if (!ratio || winSize.w <= 768) return null;
+
+        const renderedVideoWidth = Math.min(winSize.w, winSize.h * ratio);
+        const sideSpace = (winSize.w - renderedVideoWidth) / 2;
+        return sideSpace < 200 ? null : sideSpace;
+    };
+
+    const getInfoStyle = (postId) => {
+        const sideSpace = getSideSpace(postId);
+        if (sideSpace === null) return undefined;
+        return { right: 'auto', width: Math.floor(sideSpace - 16 - 12) };
+    };
+
+    // card da descrição completa ocupa a faixa esquerda até o início do vídeo
+    // distância (px) entre a base do reel e o topo real do footer.
+    // Mede o footer na tela em vez de usar um valor fixo, então funciona em qualquer tamanho.
+    const [descBottom, setDescBottom] = useState(null);
+
+    useEffect(() => {
+        const openId = Object.keys(expandedDescriptions).find(id => expandedDescriptions[id]);
+        if (!openId) return;
+
+        const raf = requestAnimationFrame(() => {
+            const item = reelItemRefs.current[openId];
+            if (!item) return;
+
+            // Elemento que está na base da janela (o footer, se estiver visível)
+            const probe = document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 2);
+            if (!probe || probe.closest('.reel-item') || probe.closest('.reel-description-overlay')) {
+                setDescBottom(null);
+                return;
+            }
+
+            // Sobe na árvore procurando o container do footer (largura total, baixo e colado no fundo)
+            let footerTop = null;
+            let node = probe;
+            while (node && node !== document.body) {
+                const r = node.getBoundingClientRect();
+                if (r.width >= window.innerWidth * 0.95 && r.height <= 160 && r.bottom >= window.innerHeight - 4) {
+                    footerTop = r.top;
+                }
+                node = node.parentElement;
+            }
+
+            if (footerTop === null) {
+                setDescBottom(null);
+                return;
+            }
+
+            const itemBottom = item.getBoundingClientRect().bottom;
+            setDescBottom(Math.max(0, Math.round(itemBottom - footerTop)));
+        });
+
+        return () => cancelAnimationFrame(raf);
+    }, [expandedDescriptions, winSize]);
+
+    // Card da descrição completa: largura até o início do vídeo (desktop) + colado no footer
+    const getDescriptionOverlayStyle = (postId) => {
+        const style = {};
+        const sideSpace = getSideSpace(postId);
+        if (sideSpace !== null) style.width = Math.floor(sideSpace - 12);
+        if (descBottom !== null) style.bottom = Math.max(0, descBottom - 1);
+        return Object.keys(style).length ? style : undefined;
+    };
+
     // Follow states (por user_id)
     const [followStatuses, setFollowStatuses] = useState({});
     const [checkingFollowStatuses, setCheckingFollowStatuses] = useState({});
@@ -46,6 +130,9 @@ export default function ReelsPage() {
     const reelItemRefs = useRef({});
     const isMountedRef = useRef(true);
 
+    // refs dos <p> de descrição (para medir se está truncado)
+    const descriptionRefs = useRef({});
+
     // Guarda síncrona para evitar chamadas concorrentes de fetchComments
     const commentsLoadingRef = useRef({});
     // Espelho de commentsData para o scroll handler ler sempre o estado mais recente
@@ -53,7 +140,7 @@ export default function ReelsPage() {
     // Sentinelas (um por post) para o auto-load da próxima página de comentários
     const commentSentinelRefs = useRef({});
 
-    // 👇 FIX: cache persistente { user_id: isVerified } — mesma lógica do Feed
+    // FIX: cache persistente { user_id: isVerified } — mesma lógica do Feed
     const verifiedUsersCacheRef = useRef(null);
     if (verifiedUsersCacheRef.current === null) {
         try {
@@ -81,7 +168,7 @@ export default function ReelsPage() {
         commentsDataRef.current = commentsData;
     }, [commentsData]);
 
-    // 👇 FIX: mesma função do Feed — resolve o verified do autor ORIGINAL
+    // FIX: mesma função do Feed — resolve o verified do autor ORIGINAL
     // - Post normal → verified_profile do próprio post
     // - Repost → procura o original em qualquer array carregada
     // - Fallback 1 → original_verified_profile (se o back mandar)
@@ -116,7 +203,7 @@ export default function ReelsPage() {
         return false;
     }, []);
 
-    // 👇 FIX: popula o cache com os usuários que já vimos (posts normais e self-reposts)
+    // FIX: popula o cache com os usuários que já vimos (posts normais e self-reposts)
     useEffect(() => {
         let changed = false;
         const cache = verifiedUsersCacheRef.current;
@@ -791,6 +878,40 @@ export default function ReelsPage() {
         );
     }, [userId, checkingFollowStatuses, followLoadingStates, followStatuses, followUser, unfollowUser]);
 
+    // ---------- Description "See more" helpers ----------
+    // em vez de contar caracteres (que não funciona igual em desktop/mobile),
+    // mede o <p> real: se o conteúdo é maior que a área visível (3 linhas), está truncado.
+    const measureDescriptions = useCallback(() => {
+        setTruncatedDescriptions(prev => {
+            let changed = false;
+            const next = { ...prev };
+
+            Object.entries(descriptionRefs.current).forEach(([postId, el]) => {
+                if (!el) return;
+                const isTruncated = el.scrollHeight > el.clientHeight + 1;
+                if (next[postId] !== isTruncated) {
+                    next[postId] = isTruncated;
+                    changed = true;
+                }
+            });
+
+            return changed ? next : prev;
+        });
+    }, []);
+
+    useEffect(() => {
+        const raf = requestAnimationFrame(measureDescriptions);
+        window.addEventListener('resize', measureDescriptions);
+        return () => {
+            cancelAnimationFrame(raf);
+            window.removeEventListener('resize', measureDescriptions);
+        };
+    }, [reelsPosts, measureDescriptions, videoRatios, winSize]);
+
+    const toggleDescription = useCallback((postId) => {
+        setExpandedDescriptions(prev => ({ ...prev, [postId]: !prev[postId] }));
+    }, []);
+
     // ---------- Render ----------
     return (
         <div className="reels-page">
@@ -829,7 +950,12 @@ export default function ReelsPage() {
 
                     const commentsHasMore = commentsData[post.post_id]?.hasMore || false;
 
-                    // 👇 FIX: mesma resolução do Feed
+                    // Estado do "See more" da descrição
+                    const isDescriptionExpanded = expandedDescriptions[post.post_id] || false;
+                    // usa a medição real do texto
+                    const showSeeMore = truncatedDescriptions[post.post_id] === true;
+
+                    // FIX: mesma resolução do Feed
                     const isVerifiedAuthor = getOriginalVerified(post, reelsPosts);
 
                     return (
@@ -853,6 +979,16 @@ export default function ReelsPage() {
                                 muted
                                 autoPlay
                                 preload="metadata"
+                                onLoadedMetadata={(e) => {
+                                    const { videoWidth, videoHeight } = e.target;
+                                    if (videoWidth && videoHeight) {
+                                        setVideoRatios(prev => (
+                                            prev[post.post_id] === videoWidth / videoHeight
+                                                ? prev
+                                                : { ...prev, [post.post_id]: videoWidth / videoHeight }
+                                        ));
+                                    }
+                                }}
                                 onClick={() => togglePlay(post.post_id)}
                             />
 
@@ -913,7 +1049,7 @@ export default function ReelsPage() {
                                 </button>
                             </div>
 
-                            <div className="reel-info">
+                            <div className="reel-info" style={getInfoStyle(post.post_id)}>
                                 {isRepost && (
                                     <div className="reel-repost-indicator">
                                         <BiRepost size={14} style={{ marginRight: '5px' }} />
@@ -954,11 +1090,52 @@ export default function ReelsPage() {
                                 </div>
 
                                 {post.description && (
-                                    <p className="reel-description">
-                                        {formatTextWithLinks(post.description)}
-                                    </p>
+                                    <>
+                                        {/* ref para medir se o texto passa de 3 linhas */}
+                                        <p
+                                            className="reel-description"
+                                            ref={el => { descriptionRefs.current[post.post_id] = el; }}
+                                        >
+                                            {formatTextWithLinks(post.description)}
+                                        </p>
+                                        {showSeeMore && (
+                                            <button
+                                                type="button"
+                                                className="reel-see-more-btn"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    toggleDescription(post.post_id);
+                                                }}
+                                            >
+                                                See more
+                                            </button>
+                                        )}
+                                    </>
                                 )}
                             </div>
+
+                            {/* Overlay de descrição completa (toggle) */}
+                            {isDescriptionExpanded && post.description && (
+                                <div
+                                    className="reel-description-overlay"
+                                    style={getDescriptionOverlayStyle(post.post_id)}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <div className="reel-description-header">
+                                        <span>Description</span>
+                                        <button
+                                            className="reel-description-close"
+                                            onClick={() => toggleDescription(post.post_id)}
+                                        >
+                                            <FaTimes />
+                                        </button>
+                                    </div>
+
+                                    <div className="reel-description-body">
+                                        {formatTextWithLinks(post.description)}
+                                    </div>
+                                </div>
+                            )}
 
                             {isCommentsExpanded && (
                                 <div className="reel-comments-overlay" onClick={(e) => e.stopPropagation()}>

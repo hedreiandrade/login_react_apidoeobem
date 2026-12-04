@@ -98,7 +98,7 @@ export default function FeedPage() {
     const formatTextWithLinks = useCallback((text) => {
         if (!text || typeof text !== 'string') return text;
 
-        const urlRegex = /(\b(https?:\/\/|www\.)[^\s]+|\b[\w.-]+\.(com|org|net|br|io|co|info|edu|gov|me|dev|app)[^\s]*)/gi;
+        const urlRegex = /(\b(https?:\/\/|www\.)[^\s]+|\b[\w.-]+\.(com|org|net|br|io|co|info|edu|in|gov|me|dev|app)[^\s]*)/gi;
 
         const parts = [];
         let lastIndex = 0;

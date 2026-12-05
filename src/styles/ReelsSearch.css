@@ -180,17 +180,28 @@
 .reel-follow-primary-btn:hover { background: #0081d6; }
 .reel-following-btn { background: transparent; border: 1px solid #fff; }
 
+/* sempre 3 linhas. O JS mede esse elemento: se passar de 3 linhas, mostra o "See more". */
 .reel-description {
     font-size: 14px;
     line-height: 1.45;
     margin: 0;
     color: #fff;
     word-wrap: break-word;
+    overflow-wrap: break-word;
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
+
+/* Links dentro do texto */
+.reel-text-link {
+    color: #4db4ff;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.reel-text-link:hover { text-decoration: underline; }
 
 .verified-badge { color: #1d9bf0 !important; fill: #1d9bf0 !important; margin-left: 4px; }
 .reel-verified-badge { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
@@ -202,6 +213,103 @@
     color: #fff;
     margin-bottom: 6px;
 }
+
+/* ============================================
+   "See more" da descrição
+   ============================================ */
+.reel-see-more-btn {
+    display: inline-block;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.reel-see-more-btn:hover {
+    opacity: 0.8;
+    text-decoration: underline;
+}
+
+.reel-see-more-btn:active {
+    transform: scale(0.98);
+}
+
+/* ============================================
+   Overlay de descrição completa (toggle)
+   Mesmo padrão visual do overlay de comentários
+   ============================================ */
+@keyframes reelSlideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+}
+
+.reel-description-overlay {
+    position: absolute;
+    bottom: 68px; /* altura do footer no desktop; o JS ajusta com a medição real */
+    left: 0;
+    right: auto;
+    width: 420px;
+    max-width: 100%;
+    height: auto;
+    max-height: 60%;
+    background: #fff;
+    border-radius: 12px 12px 0 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 20;
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.6);
+    animation: reelSlideUp 0.25s ease-out;
+    overflow: hidden;
+}
+
+.reel-description-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid #efefef;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 600;
+    font-size: 15px;
+    color: #262626;
+    flex-shrink: 0;
+}
+
+.reel-description-close {
+    background: transparent;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    color: #262626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 50%;
+    transition: background 0.15s ease;
+}
+
+.reel-description-close:hover { background: #f0f0f0; }
+
+.reel-description-body {
+    flex: 0 1 auto;
+    overflow-y: auto;
+    padding: 16px 20px 20px 20px;
+    color: #262626;
+    font-size: 14px;
+    line-height: 1.5;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+}
+
+.reel-description-body::-webkit-scrollbar { width: 6px; }
+.reel-description-body::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
 
 /* Overlay de comentários */
 .reel-comments-overlay {
@@ -294,9 +402,20 @@
     color: #dc3545;
 }
 
+/* ============================================
+   Responsivo
+   ============================================ */
 @media (max-width: 768px) {
     .reel-actions { right: 10px; bottom: 110px; gap: 18px; }
     .reel-info { left: 12px; right: 80px; bottom: 80px; }
     .reel-comments-overlay { width: 100%; height: 65%; }
     .reel-mute-btn { width: 34px; height: 34px; top: 120px; }
+
+    .reel-description-overlay {
+        width: 100%;
+        height: auto;
+        max-height: 55%;
+        bottom: 40px; /* altura do footer no mobile (~41px) */
+        border-radius: 12px 12px 0 0;
+    }
 }

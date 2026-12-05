@@ -55,6 +55,9 @@ export default function ReelsSearchPage() {
     const commentsDataRef = useRef({});
     const commentSentinelRefs = useRef({});
 
+    // refs dos <p> de descrição (para medir se está truncado)
+    const descriptionRefs = useRef({});
+
     const userId = parseInt(localStorage.getItem('user_id'));
     const token = localStorage.getItem('login_token');
 
@@ -74,6 +77,139 @@ export default function ReelsSearchPage() {
     useEffect(() => {
         commentsDataRef.current = commentsData;
     }, [commentsData]);
+
+    // ======================== DESCRIÇÃO "SEE MORE" ========================
+    // Descrição "See more" (toggle)
+    const [expandedDescriptions, setExpandedDescriptions] = useState({});
+    // { post_id: true } quando o texto realmente passa de 3 linhas
+    const [truncatedDescriptions, setTruncatedDescriptions] = useState({});
+
+    // proporção real de cada mídia { post_id: largura/altura } e tamanho da janela
+    const [mediaRatios, setMediaRatios] = useState({});
+    const [winSize, setWinSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+
+    useEffect(() => {
+        const onResize = () => setWinSize({ w: window.innerWidth, h: window.innerHeight });
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
+
+    const saveMediaRatio = useCallback((postId, width, height) => {
+        if (!width || !height) return;
+        const ratio = width / height;
+        setMediaRatios(prev => (prev[postId] === ratio ? prev : { ...prev, [postId]: ratio }));
+    }, []);
+
+    // no desktop a mídia fica centralizada (object-fit: contain) com barras pretas
+    // nas laterais. Limita a largura do bloco de info até a borda esquerda da mídia.
+    const getSideSpace = (postId) => {
+        const ratio = mediaRatios[postId];
+        if (!ratio || winSize.w <= 768) return null;
+
+        const renderedWidth = Math.min(winSize.w, winSize.h * ratio);
+        const sideSpace = (winSize.w - renderedWidth) / 2;
+        return sideSpace < 200 ? null : sideSpace;
+    };
+
+    // mídia larga (horizontal) no desktop: não sobra faixa preta lateral,
+    // então o bloco de info fica sobre a mídia com largura limitada
+    const isWideOverMedia = (postId) => {
+        return !!mediaRatios[postId] && winSize.w > 768 && getSideSpace(postId) === null;
+    };
+
+    const getInfoStyle = (postId) => {
+        const sideSpace = getSideSpace(postId);
+        if (sideSpace !== null) {
+            return { right: 'auto', width: Math.floor(sideSpace - 16 - 12) };
+        }
+        if (isWideOverMedia(postId)) {
+            return { right: 'auto', width: Math.min(420, Math.floor(winSize.w * 0.4)) };
+        }
+        return undefined;
+    };
+
+    // distância (px) entre a base do reel e o topo real do footer.
+    // Mede o footer na tela em vez de usar um valor fixo, então funciona em qualquer tamanho.
+    const [descBottom, setDescBottom] = useState(null);
+
+    useEffect(() => {
+        const openId = Object.keys(expandedDescriptions).find(id => expandedDescriptions[id]);
+        if (!openId) return;
+
+        const raf = requestAnimationFrame(() => {
+            const item = reelItemRefs.current[openId];
+            if (!item) return;
+
+            // Elemento que está na base da janela (o footer, se estiver visível)
+            const probe = document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 2);
+            if (!probe || probe.closest('.reel-item') || probe.closest('.reel-description-overlay')) {
+                setDescBottom(null);
+                return;
+            }
+
+            // Sobe na árvore procurando o container do footer (largura total, baixo e colado no fundo)
+            let footerTop = null;
+            let node = probe;
+            while (node && node !== document.body) {
+                const r = node.getBoundingClientRect();
+                if (r.width >= window.innerWidth * 0.95 && r.height <= 160 && r.bottom >= window.innerHeight - 4) {
+                    footerTop = r.top;
+                }
+                node = node.parentElement;
+            }
+
+            if (footerTop === null) {
+                setDescBottom(null);
+                return;
+            }
+
+            const itemBottom = item.getBoundingClientRect().bottom;
+            setDescBottom(Math.max(0, Math.round(itemBottom - footerTop)));
+        });
+
+        return () => cancelAnimationFrame(raf);
+    }, [expandedDescriptions, winSize]);
+
+    // Card da descrição completa: largura até o início da mídia (desktop) + colado no footer
+    const getDescriptionOverlayStyle = (postId) => {
+        const style = {};
+        const sideSpace = getSideSpace(postId);
+        if (sideSpace !== null) style.width = Math.floor(sideSpace - 12);
+        if (descBottom !== null) style.bottom = Math.max(0, descBottom - 1);
+        return Object.keys(style).length ? style : undefined;
+    };
+
+    // mede o <p> real: se o conteúdo é maior que a área visível (3 linhas), está truncado
+    const measureDescriptions = useCallback(() => {
+        setTruncatedDescriptions(prev => {
+            let changed = false;
+            const next = { ...prev };
+
+            Object.entries(descriptionRefs.current).forEach(([postId, el]) => {
+                if (!el) return;
+                const isTruncated = el.scrollHeight > el.clientHeight + 1;
+                if (next[postId] !== isTruncated) {
+                    next[postId] = isTruncated;
+                    changed = true;
+                }
+            });
+
+            return changed ? next : prev;
+        });
+    }, []);
+
+    useEffect(() => {
+        const raf = requestAnimationFrame(measureDescriptions);
+        window.addEventListener('resize', measureDescriptions);
+        return () => {
+            cancelAnimationFrame(raf);
+            window.removeEventListener('resize', measureDescriptions);
+        };
+    }, [reelsPosts, measureDescriptions, mediaRatios, winSize]);
+
+    const toggleDescription = useCallback((postId) => {
+        setExpandedDescriptions(prev => ({ ...prev, [postId]: !prev[postId] }));
+    }, []);
 
     // transforma URLs em links clicáveis
     const formatTextWithLinks = useCallback((text) => {
@@ -549,6 +685,11 @@ export default function ReelsSearchPage() {
                     const commentsHasMore = commentsData[post.post_id]?.hasMore || false;
                     const isVideo = isVideoMedia(post.media_link);
 
+                    // Estado do "See more" da descrição
+                    const isDescriptionExpanded = expandedDescriptions[post.post_id] || false;
+                    // usa a medição real do texto
+                    const showSeeMore = truncatedDescriptions[post.post_id] === true;
+
                     return (
                         <div
                             key={post.post_id}
@@ -566,6 +707,7 @@ export default function ReelsSearchPage() {
                                         src={post.media_link}
                                         className="reel-media"
                                         loop playsInline muted autoPlay preload="metadata"
+                                        onLoadedMetadata={(e) => saveMediaRatio(post.post_id, e.target.videoWidth, e.target.videoHeight)}
                                         onClick={() => togglePlay(post.post_id)}
                                     />
                                     {isPaused && (
@@ -578,7 +720,12 @@ export default function ReelsSearchPage() {
                                     </button>
                                 </>
                             ) : (
-                                <img src={post.media_link} className="reel-media" alt="Post" />
+                                <img
+                                    src={post.media_link}
+                                    className="reel-media"
+                                    alt="Post"
+                                    onLoad={(e) => saveMediaRatio(post.post_id, e.target.naturalWidth, e.target.naturalHeight)}
+                                />
                             )}
 
                             <div className="reel-actions">
@@ -598,7 +745,7 @@ export default function ReelsSearchPage() {
                                 </button>
                             </div>
 
-                            <div className="reel-info">
+                            <div className="reel-info" style={getInfoStyle(post.post_id)}>
                                 {isRepost && (
                                     <div className="reel-repost-indicator">
                                         <BiRepost size={14} style={{ marginRight: '5px' }} />
@@ -624,11 +771,52 @@ export default function ReelsSearchPage() {
                                 </div>
 
                                 {post.description && (
-                                    <p className="reel-description">
-                                        {formatTextWithLinks(post.description)}
-                                    </p>
+                                    <>
+                                        {/* ref para medir se o texto passa de 3 linhas */}
+                                        <p
+                                            className="reel-description"
+                                            ref={el => { descriptionRefs.current[post.post_id] = el; }}
+                                        >
+                                            {formatTextWithLinks(post.description)}
+                                        </p>
+                                        {showSeeMore && (
+                                            <button
+                                                type="button"
+                                                className="reel-see-more-btn"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    toggleDescription(post.post_id);
+                                                }}
+                                            >
+                                                See more
+                                            </button>
+                                        )}
+                                    </>
                                 )}
                             </div>
+
+                            {/* Overlay de descrição completa (toggle) */}
+                            {isDescriptionExpanded && post.description && (
+                                <div
+                                    className="reel-description-overlay"
+                                    style={getDescriptionOverlayStyle(post.post_id)}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <div className="reel-description-header">
+                                        <span>Description</span>
+                                        <button
+                                            className="reel-description-close"
+                                            onClick={() => toggleDescription(post.post_id)}
+                                        >
+                                            <FaTimes />
+                                        </button>
+                                    </div>
+
+                                    <div className="reel-description-body">
+                                        {formatTextWithLinks(post.description)}
+                                    </div>
+                                </div>
+                            )}
 
                             {isCommentsExpanded && (
                                 <div className="reel-comments-overlay" onClick={(e) => e.stopPropagation()}>

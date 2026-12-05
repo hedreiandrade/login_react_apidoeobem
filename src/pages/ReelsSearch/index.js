@@ -8,7 +8,7 @@ import { getInitialsImage } from "../../ultils/initialsImage";
 import { getVerifyToken } from "../../ultils/verifyToken";
 import { Link, useLocation, useHistory } from 'react-router-dom';
 import { AiFillHeart } from "react-icons/ai";
-import { FaCommentDots, FaPlay, FaTimes } from "react-icons/fa";
+import { FaCommentDots, FaPlay, FaTimes, FaImage } from "react-icons/fa";
 import { BiRepost } from "react-icons/bi";
 import { BsArrowLeft } from "react-icons/bs";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
@@ -34,6 +34,12 @@ export default function ReelsSearchPage() {
     const [commentTexts, setCommentTexts] = useState({});
     const [commentsLoading, setCommentsLoading] = useState({});
     const [repostingPosts, setRepostingPosts] = useState({});
+
+    // Mídia nos comentários (mesma lógica do Feed)
+    const [commentMediaFiles, setCommentMediaFiles] = useState({});
+    const [commentMediaPreviews, setCommentMediaPreviews] = useState({});
+    const [modalImage, setModalImage] = useState(null);
+    const commentFileInputRefs = useRef({});
 
     const [followStatuses, setFollowStatuses] = useState({});
     const [checkingFollowStatuses, setCheckingFollowStatuses] = useState({});
@@ -542,20 +548,88 @@ export default function ReelsSearchPage() {
         else { setExpandedComments(prev => ({ ...prev, [postId]: true })); await fetchComments(postId, 1); }
     }, [expandedComments, fetchComments]);
 
+    // ---------- Mídia nos comentários ----------
+    const handleCommentMediaChange = useCallback((postId, e) => {
+        const file = e.target.files[0];
+        if (file) {
+            setCommentMediaFiles(prev => ({ ...prev, [postId]: file }));
+
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setCommentMediaPreviews(prev => ({
+                    ...prev,
+                    [postId]: { url: reader.result, type: file.type }
+                }));
+            };
+            reader.readAsDataURL(file);
+        }
+        e.target.value = '';
+    }, []);
+
+    const removeCommentMedia = useCallback((postId) => {
+        setCommentMediaFiles(prev => {
+            const newState = { ...prev };
+            delete newState[postId];
+            return newState;
+        });
+        setCommentMediaPreviews(prev => {
+            const newState = { ...prev };
+            delete newState[postId];
+            return newState;
+        });
+    }, []);
+
+    const renderCommentMedia = useCallback((url) => {
+        if (!url || typeof url !== 'string') return null;
+
+        const isVideo = url.toLowerCase().match(/\.(mp4|webm|ogg)$/);
+        const isImage = url.toLowerCase().match(/\.(jpeg|jpg|gif|png|webp)$/);
+
+        if (isVideo) {
+            return (
+                <div className="reel-comment-media-container">
+                    <video src={url} controls className="reel-comment-media" />
+                </div>
+            );
+        } else if (isImage) {
+            return (
+                <div
+                    className="reel-comment-media-container"
+                    onClick={() => setModalImage(url)}
+                    style={{ cursor: 'pointer' }}
+                >
+                    <img src={url} alt="Comment media" className="reel-comment-media" />
+                </div>
+            );
+        }
+        return null;
+    }, []);
+
     const handleAddComment = useCallback(async (postId) => {
         const commentText = commentTexts[postId] || '';
-        if (!commentText.trim()) return;
+        const mediaFile = commentMediaFiles[postId];
+
+        if (!commentText.trim() && !mediaFile) return;
         setCommentingPosts(prev => ({ ...prev, [postId]: true }));
         try {
-            const response = await apiFeed.post('/comments', { post_id: postId, user_id: userId, comment: commentText }, { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
+            const data = new FormData();
+            data.append('post_id', postId);
+            data.append('user_id', userId);
+            data.append('comment', commentText);
+            if (mediaFile) {
+                data.append('media_link', mediaFile);
+            }
+
+            const response = await apiFeed.post('/comments', data, { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } });
             if (isMountedRef.current && response.data.status !== 401) {
                 await fetchComments(postId, 1);
                 setCommentTexts(prev => ({ ...prev, [postId]: '' }));
+                removeCommentMedia(postId);
                 setReelsPosts(prev => prev.map(post => post.post_id === postId ? { ...post, number_comments: (post.number_comments || 0) + 1 } : post));
             }
         } catch (err) { if (isMountedRef.current) setError('Failed to comment'); }
         finally { if (isMountedRef.current) setCommentingPosts(prev => ({ ...prev, [postId]: false })); }
-    }, [token, commentTexts, fetchComments, userId]);
+    }, [token, commentTexts, commentMediaFiles, fetchComments, userId, removeCommentMedia]);
 
     const handleDeleteComment = useCallback(async (postId, commentId) => {
         try {
@@ -635,6 +709,30 @@ export default function ReelsSearchPage() {
         return <button className="reel-follow-btn reel-follow-primary-btn" onClick={() => followUser(targetUserId)}>Follow</button>;
     }, [userId, checkingFollowStatuses, followLoadingStates, followStatuses, followUser, unfollowUser]);
 
+    // ---------- Modal de imagem (comentários) ----------
+    const renderImageModal = () => {
+        if (!modalImage) return null;
+        return (
+            <div
+                className="reel-image-modal"
+                onClick={() => setModalImage(null)}
+            >
+                <img
+                    src={modalImage}
+                    alt="Enlarged preview"
+                    className="reel-image-modal-img"
+                />
+                <button
+                    type="button"
+                    className="reel-image-modal-close"
+                    onClick={() => setModalImage(null)}
+                >
+                    <FaTimes />
+                </button>
+            </div>
+        );
+    };
+
     // ===== Loading state =====
     if (!reelsPosts || reelsPosts.length === 0) {
         return (
@@ -684,6 +782,7 @@ export default function ReelsSearchPage() {
                     const isVerifiedAuthor = isRepost ? (post.original_verified_profile === true) : (post.verified_profile === true);
                     const commentsHasMore = commentsData[post.post_id]?.hasMore || false;
                     const isVideo = isVideoMedia(post.media_link);
+                    const commentMediaPreview = commentMediaPreviews[post.post_id];
 
                     // Estado do "See more" da descrição
                     const isDescriptionExpanded = expandedDescriptions[post.post_id] || false;
@@ -845,6 +944,7 @@ export default function ReelsSearchPage() {
                                                             <p className="reel-comment-text">
                                                                 {formatTextWithLinks(comment.comment)}
                                                             </p>
+                                                            {comment.media_link_comment && renderCommentMedia(comment.media_link_comment)}
                                                             <small className="reel-comment-date">{new Date(comment.created_at).toLocaleString()}</small>
                                                         </div>
                                                         {(parseInt(comment.user_id) === userId || parseInt(post.user_id) === userId) && (
@@ -873,6 +973,35 @@ export default function ReelsSearchPage() {
                                         )}
                                     </div>
 
+                                    {/* Preview da mídia selecionada */}
+                                    {commentMediaPreview && (
+                                        <div className="reel-comment-media-preview-wrap">
+                                            <div className="reel-comment-media-preview">
+                                                {commentMediaPreview.type.startsWith('video') ? (
+                                                    <video
+                                                        src={commentMediaPreview.url}
+                                                        className="reel-comment-media-preview-item"
+                                                        controls
+                                                    />
+                                                ) : (
+                                                    <img
+                                                        src={commentMediaPreview.url}
+                                                        alt="Preview"
+                                                        className="reel-comment-media-preview-item"
+                                                    />
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="reel-comment-media-remove-btn"
+                                                    onClick={() => removeCommentMedia(post.post_id)}
+                                                    title="Remove media"
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     <div className="reel-comment-form">
                                         <Input
                                             type="textarea"
@@ -885,7 +1014,22 @@ export default function ReelsSearchPage() {
                                             rows={1}
                                             className="reel-comment-input"
                                         />
-                                        <Button color="primary" size="sm" onClick={() => handleAddComment(post.post_id)} disabled={!currentCommentText.trim() || isCommenting} className="reel-comment-submit">
+                                        <input
+                                            type="file"
+                                            ref={el => { commentFileInputRefs.current[post.post_id] = el; }}
+                                            onChange={(e) => handleCommentMediaChange(post.post_id, e)}
+                                            accept="image/*,video/*"
+                                            style={{ display: 'none' }}
+                                        />
+                                        <button
+                                            type="button"
+                                            className="reel-comment-media-btn"
+                                            onClick={() => commentFileInputRefs.current[post.post_id]?.click()}
+                                            title="Attach image or video"
+                                        >
+                                            <FaImage size={16} />
+                                        </button>
+                                        <Button color="primary" size="sm" onClick={() => handleAddComment(post.post_id)} disabled={(!currentCommentText.trim() && !commentMediaFiles[post.post_id]) || isCommenting} className="reel-comment-submit">
                                             {isCommenting ? '...' : 'Post'}
                                         </Button>
                                     </div>
@@ -901,6 +1045,8 @@ export default function ReelsSearchPage() {
                     </div>
                 )}
             </div>
+
+            {renderImageModal()}
 
             <Footer showOnScroll={true} />
         </div>

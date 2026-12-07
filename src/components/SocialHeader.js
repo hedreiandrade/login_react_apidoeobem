@@ -4,6 +4,7 @@ import { apiFeed } from "../services/api";
 import { useExpireToken } from "../hooks/expireToken";
 import { getVerifyToken } from "../ultils/verifyToken";
 import { FaHeading } from "react-icons/fa6";
+import '../styles/SocialHeader.css';
 
 export default function SocialHeader({ user }) {
     useExpireToken();
@@ -62,10 +63,10 @@ export default function SocialHeader({ user }) {
                 if (isMountedFollowing) setLoading(false);
             }
         }
-        if (isMounted && isMountedFollowing){
+        if (isMounted && isMountedFollowing) {
             fetchFollowersCount();
             fetchFollowingCount();
-        } 
+        }
         return () => {
             isMounted = false;
             isMountedFollowing = false;
@@ -87,129 +88,64 @@ export default function SocialHeader({ user }) {
     }, []);
 
     return (
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px", background: "#007bff", color: "#fff", position: "relative" }}>
-            <Link to="/feed" style={{ color: "#fff", textDecoration: "none" }}><h4>&nbsp;&nbsp;<FaHeading size={28} style={{ marginRight: '8px', marginBottom: '5px' }} /> Media</h4></Link>
+        <header className="social-header">
+            <Link to="/feed" className="social-header__logo">
+                <h4>
+                    &nbsp;&nbsp;
+                    <FaHeading className="social-header__logo-icon" /> Media
+                </h4>
+            </Link>
 
-            <div style={{ display: "flex", alignItems: "center" }}>
+            <div className="social-header__right">
                 {/* Contador de seguidores (visível) */}
-                <Link to="/followers" className="btn btn-outline-primary" style={{ color: "#fff", textDecoration: "none", marginRight: "15px" }}>
-                    <h5 style={{ margin: 0 }}>{loading ? "Loading..." : `${followersCount} Followers`}</h5>
+                <Link to="/followers" className="btn btn-outline-primary social-header__count-link">
+                    <h5 className="social-header__count-text">
+                        {loading ? "Loading..." : `${followersCount} Followers`}
+                    </h5>
                 </Link>
 
-                <Link to="/following" className="btn btn-outline-primary" style={{ color: "#fff", textDecoration: "none", marginRight: "15px" }}>
-                    <h5 style={{ margin: 0 }}>{loading ? "Loading..." : `${followingCount} Following`}</h5>
+                <Link to="/following" className="btn btn-outline-primary social-header__count-link">
+                    <h5 className="social-header__count-text">
+                        {loading ? "Loading..." : `${followingCount} Following`}
+                    </h5>
                 </Link>
 
                 {/* Menu de três pontos */}
-                <div style={{ position: "relative" }} ref={menuRef}>
+                <div className="social-header__menu" ref={menuRef}>
                     <button
                         onClick={() => setMenuOpen(!menuOpen)}
-                        style={{
-                            background: "none",
-                            border: "none",
-                            color: "#fff",
-                            fontSize: "24px",
-                            cursor: "pointer",
-                            padding: "5px 10px",
-                            display: "flex",
-                            alignItems: "center"
-                        }}
+                        className="social-header__menu-button"
                     >
                         &#8942; {/* Unicode para três pontos */}
                     </button>
 
                     {/* Menu dropdown */}
                     {menuOpen && (
-                        <div style={{
-                            position: "absolute",
-                            right: 0,
-                            top: "100%",
-                            background: "#fff",
-                            borderRadius: "4px",
-                            boxShadow: "0 2px 10px rgba(0,0,0,0.1)",
-                            minWidth: "150px",
-                            zIndex: 1000,
-                            padding: "10px 0"
-                        }}>
-                            <div style={{ display: "flex", alignItems: "center", padding: "10px", borderBottom: "1px solid #eee" }}>
-                                <img 
-                                    src={user.photo} 
-                                    alt="User" 
-                                    style={{ width: "40px", height: "40px", borderRadius: "50%", marginRight: "10px", cursor: "pointer" }}
+                        <div className="social-header__dropdown">
+                            <div className="social-header__dropdown-user">
+                                <img
+                                    src={user.photo}
+                                    alt="User"
+                                    className="social-header__dropdown-avatar"
                                     onClick={() => {
                                         window.location.href = `/profile/${localStorage.getItem('user_id')}`;
                                     }}
                                 />
                             </div>
-                            <div style={{ padding: "10px" }}>
-                                <Link
-                                    to="/search"
-                                    style={{
-                                        color: "#007bff",
-                                        textDecoration: "none",
-                                        display: "block",
-                                        padding: "8px 10px",
-                                        borderRadius: "4px"
-                                    }}
-                                    onMouseOver={(e) => e.target.style.background = "#f0f0f0"}
-                                    onMouseOut={(e) => e.target.style.background = "transparent"}
-                                >
+                            <div className="social-header__dropdown-links">
+                                <Link to="/search" className="social-header__dropdown-link">
                                     Search
                                 </Link>
-                                <Link
-                                    to="/edit-profile"
-                                    style={{
-                                        color: "#007bff",
-                                        textDecoration: "none",
-                                        display: "block",
-                                        padding: "8px 10px",
-                                        borderRadius: "4px"
-                                    }}
-                                    onMouseOver={(e) => e.target.style.background = "#f0f0f0"}
-                                    onMouseOut={(e) => e.target.style.background = "transparent"}
-                                >
+                                <Link to="/edit-profile" className="social-header__dropdown-link">
                                     Edit
                                 </Link>
-                                <Link
-                                    to="/verified"
-                                    style={{
-                                        color: "#007bff",
-                                        textDecoration: "none",
-                                        display: "block",
-                                        padding: "8px 10px",
-                                        borderRadius: "4px"
-                                    }}
-                                    onMouseOver={(e) => e.target.style.background = "#f0f0f0"}
-                                    onMouseOut={(e) => e.target.style.background = "transparent"}
-                                >
+                                <Link to="/verified" className="social-header__dropdown-link">
                                     Verified
                                 </Link>
-                                <Link
-                                    to="/blockedUsers"
-                                    style={{
-                                        color: "#007bff",
-                                        textDecoration: "none",
-                                        display: "block",
-                                        padding: "8px 10px",
-                                        borderRadius: "4px"
-                                    }}
-                                    onMouseOver={(e) => e.target.style.background = "#f0f0f0"}
-                                    onMouseOut={(e) => e.target.style.background = "transparent"}
-                                >
+                                <Link to="/blockedUsers" className="social-header__dropdown-link">
                                     Blocked users
                                 </Link>
-                                <Link
-                                    to="/logout"
-                                    style={{
-                                        color: "#007bff",
-                                        textDecoration: "none",
-                                        display: "block",
-                                        padding: "8px 10px",
-                                        borderRadius: "4px"
-                                    }}
-                                    onMouseOver={(e) => e.target.style.background = "#f0f0f0"}
-                                    onMouseOut={(e) => e.target.style.background = "transparent"}
-                                >
+                                <Link to="/logout" className="social-header__dropdown-link">
                                     Logout
                                 </Link>
                             </div>

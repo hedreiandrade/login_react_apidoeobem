@@ -1,0 +1,106 @@
+.social-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    background: #007bff;
+    color: #fff;
+    position: relative;
+}
+
+/* Correção do logo (Media) para não ficar sublinhado no hover */
+.social-header__logo,
+.social-header__logo:hover,
+.social-header__logo:focus,
+.social-header__logo h4,
+.social-header__logo h4:hover {
+    color: #fff !important;
+    text-decoration: none !important;
+}
+
+.social-header__logo-icon {
+    width: 28px;
+    height: 28px;
+    margin-right: 8px;
+    margin-bottom: 5px;
+    vertical-align: middle;
+}
+
+.social-header__right {
+    display: flex;
+    align-items: center;
+}
+
+/* Correção dos contadores (Followers/Following) para não ficarem sublinhados no hover */
+.social-header__count-link,
+.social-header__count-link:hover,
+.social-header__count-link:focus {
+    color: #fff !important;
+    text-decoration: none !important;
+    margin-right: 15px;
+}
+
+.social-header__count-text {
+    margin: 0;
+}
+
+.social-header__menu {
+    position: relative;
+}
+
+.social-header__menu-button {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 24px;
+    cursor: pointer;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+}
+
+.social-header__dropdown {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    background: #fff;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    min-width: 150px;
+    z-index: 1000;
+    padding: 10px 0;
+}
+
+.social-header__dropdown-user {
+    display: flex;
+    align-items: center;
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.social-header__dropdown-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    margin-right: 10px;
+    cursor: pointer;
+    object-fit: cover;
+}
+
+.social-header__dropdown-links {
+    padding: 10px;
+}
+
+.social-header__dropdown-link,
+.social-header__dropdown-link:hover,
+.social-header__dropdown-link:focus {
+    color: #007bff !important;
+    text-decoration: none !important;
+    display: block;
+    padding: 8px 10px;
+    border-radius: 4px;
+}
+
+.social-header__dropdown-link:hover {
+    background: #f0f0f0;
+}

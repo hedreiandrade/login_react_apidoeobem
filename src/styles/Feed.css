@@ -602,6 +602,61 @@ html {
     z-index: 2;
 }
 
+/* ==================== BOTÃO DE VISUALIZAÇÕES ==================== */
+.views-button {
+    font-size: 0.75em;
+    padding: 4px 10px;
+    border-radius: 16px;
+    min-width: 65px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    background-color: #f8f9fa !important;
+    color: #6c757d !important;
+    border-color: #dee2e6 !important;
+    cursor: default !important;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.views-button:hover,
+.views-button:focus,
+.views-button:active {
+    background-color: #f8f9fa !important;
+    color: #6c757d !important;
+    border-color: #dee2e6 !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+@media (max-width: 768px) {
+    .views-button {
+        min-width: 60px;
+        padding: 4px 8px;
+        font-size: 0.7em;
+        height: 30px;
+    }
+}
+
+@media (max-width: 576px) {
+    .views-button {
+        min-width: 55px;
+        padding: 3px 6px;
+        font-size: 0.65em;
+        height: 28px;
+    }
+}
+
+@media (max-width: 400px) {
+    .views-button {
+        min-width: 50px;
+        padding: 2px 4px;
+        font-size: 0.6em;
+        height: 26px;
+    }
+}
+
 /* Responsividade */
 @media (max-width: 768px) {
     .header-user-photo {

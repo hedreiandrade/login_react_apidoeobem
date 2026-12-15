@@ -12,6 +12,8 @@ import { AiFillHeart } from "react-icons/ai";
 import { FaTrash, FaCommentDots, FaTimes, FaImage } from "react-icons/fa";
 import { BiRepost } from "react-icons/bi";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
+import { SiSimpleanalytics } from "react-icons/si";
+import { useCountViews } from "../../hooks/useCountViews";
 
 export default function FeedPage() {
     useExpireToken();
@@ -54,6 +56,25 @@ export default function FeedPage() {
     const token = localStorage.getItem('login_token');
     const isMountedRef = useRef(true);
 
+    // 👇 Incrementa o campo `count_views` localmente (otimista) quando uma view é enfileirada
+    const handleViewCounted = useCallback((postId) => {
+        const incrementViews = (posts) =>
+            posts.map((post) =>
+                String(post.post_id) === String(postId)
+                    ? { ...post, count_views: (post.count_views || 0) + 1 }
+                    : post
+            );
+        setFeed(incrementViews);
+        setExplorePosts(incrementViews);
+        setReelsPosts(incrementViews);
+    }, []);
+
+    const { observePost } = useCountViews({
+        userId,
+        token,
+        onViewCounted: handleViewCounted
+    });
+
     // popula verificado
     useEffect(() => {
         let cancelled = false;
@@ -76,8 +97,7 @@ export default function FeedPage() {
         return () => { cancelled = true; };
     }, [userId, token]);
 
-    // 👇 FIX: cache persistente { user_id: isVerified } para sabermos se o autor
-    // original é verificado mesmo quando o post original não está carregado na aba atual
+    // cache persistente { user_id: isVerified }
     const verifiedUsersCacheRef = useRef(null);
     if (verifiedUsersCacheRef.current === null) {
         try {
@@ -185,12 +205,6 @@ export default function FeedPage() {
         return parts;
     }, []);
 
-    // 👇 FIX: agora aceita múltiplas arrays + comparação por String() + cache
-    // - Post normal → verified_profile do próprio post
-    // - Repost → procura o original em QUALQUER array carregada (reels/explore/feed)
-    // - Fallback 1 → original_verified_profile (caso o back passe a mandar no futuro)
-    // - Fallback 2 → cache persistente por user_id (populado ao ver o autor em qualquer aba)
-    // - Fallback 3 → self-repost usa verified_profile
     const getOriginalVerified = useCallback((post, ...allArrays) => {
         if (!post) return false;
         if (!post.is_repost) return post.verified_profile === true;
@@ -220,7 +234,6 @@ export default function FeedPage() {
         return false;
     }, []);
 
-    // 👇 FIX: popula o cache com os usuários que já vimos (posts normais e self-reposts)
     useEffect(() => {
         let changed = false;
         const cache = verifiedUsersCacheRef.current;
@@ -938,7 +951,6 @@ export default function FeedPage() {
         }
     }, [token, likingPosts, userId]);
 
-    // 👇 NOVO: observa o vídeo e dá play quando entra na viewport / pause quando sai
     const handleVideoRef = useCallback((el) => {
         if (!el || el.__io) return;
         const io = new IntersectionObserver((entries) => {
@@ -1131,16 +1143,16 @@ export default function FeedPage() {
     return (
         <div>
             <SocialHeader user={user} />
-                <div style={{
-                    backgroundColor: '#27ADF5',
-                    width: '100%',
-                    padding: '0',
-                    margin: '0',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                    position: 'sticky',
-                    top: 0,
-                    zIndex: 100
-                }}>
+            <div style={{
+                backgroundColor: '#27ADF5',
+                width: '100%',
+                padding: '0',
+                margin: '0',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+                position: 'sticky',
+                top: 0,
+                zIndex: 100
+            }}>
                 <div className="col-md-6" style={{ margin: '0 auto', padding: '0' }}>
                     <div style={{
                         display: 'flex',
@@ -1273,7 +1285,10 @@ export default function FeedPage() {
                                 return (
                                     <div
                                         key={post.post_id}
-                                        ref={isLast ? lastExplorePostRef : null}
+                                        ref={(el) => {
+                                            observePost(post.post_id, el);
+                                            if (isLast) lastExplorePostRef(el);
+                                        }}
                                         className="post-item"
                                         style={{ marginBottom: '20px' }}
                                     >
@@ -1329,7 +1344,6 @@ export default function FeedPage() {
                                                 <div className="post-user-name-container">
                                                     <strong className="post-user-name">
                                                         {post.is_repost ? post.original_user_name : post.name}
-                                                        {/* 👇 FIX: busca nas 3 arrays + cache */}
                                                         {getOriginalVerified(post, explorePosts, reelsPosts, feed) && (
                                                             <RiVerifiedBadgeFill className="verified-badge" size={16} />
                                                         )}
@@ -1445,6 +1459,24 @@ export default function FeedPage() {
                                                             {post.number_reposts || 0}
                                                         </>
                                                     )}
+                                                </Button>
+                                                <Button
+                                                    color="dark"
+                                                    size="sm"
+                                                    className="views-button"
+                                                    title="Visualizações"
+                                                    style={{
+                                                        flex: 1,
+                                                        padding: '4px 8px',
+                                                        fontSize: '14px',
+                                                        minHeight: '32px',
+                                                        borderRadius: '20px',
+                                                        pointerEvents: 'none',
+                                                        opacity: 1
+                                                    }}
+                                                >
+                                                    <SiSimpleanalytics size={16} style={{ marginRight: '5px' }} />
+                                                    {post.count_views || 0}
                                                 </Button>
                                             </div>
                                         </div>
@@ -1626,7 +1658,10 @@ export default function FeedPage() {
                                 return (
                                     <div
                                         key={post.post_id}
-                                        ref={isLast ? lastReelsPostRef : null}
+                                        ref={(el) => {
+                                            observePost(post.post_id, el);
+                                            if (isLast) lastReelsPostRef(el);
+                                        }}
                                         className="post-item"
                                         style={{ marginBottom: '20px' }}
                                     >
@@ -1682,7 +1717,6 @@ export default function FeedPage() {
                                                 <div className="post-user-name-container">
                                                     <strong className="post-user-name">
                                                         {post.is_repost ? post.original_user_name : post.name}
-                                                        {/* 👇 FIX: busca nas 3 arrays + cache */}
                                                         {getOriginalVerified(post, reelsPosts, explorePosts, feed) && (
                                                             <RiVerifiedBadgeFill className="verified-badge" size={16} />
                                                         )}
@@ -1798,6 +1832,24 @@ export default function FeedPage() {
                                                             {post.number_reposts || 0}
                                                         </>
                                                     )}
+                                                </Button>
+                                                <Button
+                                                    color="dark"
+                                                    size="sm"
+                                                    className="views-button"
+                                                    title="Visualizações"
+                                                    style={{
+                                                        flex: 1,
+                                                        padding: '4px 8px',
+                                                        fontSize: '14px',
+                                                        minHeight: '32px',
+                                                        borderRadius: '20px',
+                                                        pointerEvents: 'none',
+                                                        opacity: 1
+                                                    }}
+                                                >
+                                                    <SiSimpleanalytics size={16} style={{ marginRight: '5px' }} />
+                                                    {post.count_views || 0}
                                                 </Button>
                                             </div>
                                         </div>
@@ -1979,7 +2031,10 @@ export default function FeedPage() {
                                 return (
                                     <div
                                         key={post.post_id}
-                                        ref={isLast ? lastPostRef : null}
+                                        ref={(el) => {
+                                            observePost(post.post_id, el);
+                                            if (isLast) lastPostRef(el);
+                                        }}
                                         className="post-item"
                                         style={{ marginBottom: '20px' }}
                                     >
@@ -2035,7 +2090,6 @@ export default function FeedPage() {
                                                 <div className="post-user-name-container">
                                                     <strong className="post-user-name">
                                                         {post.is_repost ? post.original_user_name : post.name}
-                                                        {/* 👇 FIX: busca nas 3 arrays + cache */}
                                                         {getOriginalVerified(post, feed, reelsPosts, explorePosts) && (
                                                             <RiVerifiedBadgeFill className="verified-badge" size={16} />
                                                         )}
@@ -2151,6 +2205,24 @@ export default function FeedPage() {
                                                             {post.number_reposts || 0}
                                                         </>
                                                     )}
+                                                </Button>
+                                                <Button
+                                                    color="dark"
+                                                    size="sm"
+                                                    className="views-button"
+                                                    title="Visualizações"
+                                                    style={{
+                                                        flex: 1,
+                                                        padding: '4px 8px',
+                                                        fontSize: '14px',
+                                                        minHeight: '32px',
+                                                        borderRadius: '20px',
+                                                        pointerEvents: 'none',
+                                                        opacity: 1
+                                                    }}
+                                                >
+                                                    <SiSimpleanalytics size={16} style={{ marginRight: '5px' }} />
+                                                    {post.count_views || 0}
                                                 </Button>
                                             </div>
                                         </div>

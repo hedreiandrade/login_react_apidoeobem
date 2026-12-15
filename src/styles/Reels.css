@@ -257,9 +257,6 @@
     background: rgba(255, 255, 255, 0.15);
 }
 
-/* sempre 3 linhas (desktop e responsivo).
-   Removido o max-height fixo de 80px, que cortava/conflitava com o clamp.
-   O JS mede esse elemento: se passar de 3 linhas, mostra o "See more". */
 .reel-description {
     font-size: 14px;
     line-height: 1.45;
@@ -285,8 +282,6 @@
 
 /* ============================================
    Ícone de verificado (reutilizado do Feed)
-   Mesmo padrão visual do Feed.css para manter
-   consistência entre as telas
    ============================================ */
 .verified-badge {
     color: #1d9bf0 !important;
@@ -297,14 +292,12 @@
     display: inline-block;
 }
 
-/* Ajuste específico do Reels: fundo preto → precisa de drop-shadow */
 .reel-verified-badge {
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
     margin-left: 4px;
     flex-shrink: 0;
 }
 
-/* Badge dentro do nome de comentário */
 .reel-comment-name .verified-badge {
     margin-left: 3px;
     vertical-align: middle;
@@ -497,7 +490,6 @@
     background-color: #f8f9fa;
 }
 
-/* Preview da mídia antes de enviar */
 .reel-comment-media-preview-wrap {
     padding: 10px 16px 0 16px;
     background: #fff;
@@ -545,7 +537,6 @@
     background: rgba(220, 53, 69, 0.95);
 }
 
-/* Botão de anexar (à frente do Post) */
 .reel-comment-media-btn {
     background: transparent;
     border: 1px solid #1d9bf0;
@@ -571,7 +562,6 @@
     transform: scale(0.95);
 }
 
-/* Modal de imagem ampliada */
 .reel-image-modal {
     position: fixed;
     inset: 0;
@@ -717,11 +707,10 @@
 
 /* ============================================
    overlay de descrição completa (toggle)
-   Mesmo padrão visual do overlay de comentários
    ============================================ */
 .reel-description-overlay {
     position: absolute;
-    bottom: 68px; /* altura do footer no desktop (~69px), levemente sobreposto para não deixar fresta */
+    bottom: 68px;
     left: 0;
     right: auto;
     width: 420px;
@@ -790,6 +779,21 @@
 }
 
 /* ============================================
+   Botão de visualizações (não clicável)
+   Mesma estrutura visual do .reel-action-btn
+   mas sem hover/active (pointer-events: none)
+   ============================================ */
+.reel-action-btn[title="Visualizações"] {
+    pointer-events: none;
+    cursor: default;
+}
+
+.reel-action-btn[title="Visualizações"]:hover {
+    transform: none;
+    opacity: 1;
+}
+
+/* ============================================
    Responsivo
    ============================================ */
 @media (max-width: 768px) {
@@ -801,7 +805,7 @@
         width: 100%;
         height: auto;
         max-height: 55%;
-        bottom: 40px; /* altura do footer no mobile (~41px) */
+        bottom: 40px;
         border-radius: 12px 12px 0 0;
     }
 
@@ -821,7 +825,6 @@
         max-width: 40%;
     }
 
-    /* removido o clamp de 2 linhas — continua 3 linhas como no desktop */
     .reel-description {
         font-size: 13px;
     }
@@ -875,7 +878,6 @@
         padding: 3px 10px;
     }
 
-    /* Indicador de repost em telas pequenas */
     .reel-repost-indicator,
     .reel-repost-indicator small {
         font-size: 11px;

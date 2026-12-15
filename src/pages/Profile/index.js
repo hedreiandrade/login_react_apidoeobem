@@ -13,6 +13,8 @@ import { BiRepost } from "react-icons/bi";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 import { ImBlocked } from "react-icons/im";
 import { FaHeading } from "react-icons/fa6";
+import { SiSimpleanalytics } from "react-icons/si";
+import { useCountViews } from "../../hooks/useCountViews";
 import axios from 'axios';
 
 export default function ProfilePage() {
@@ -74,6 +76,25 @@ export default function ProfilePage() {
             isMountedRef.current = false;
         };
     }, []);
+
+    // ============================================================
+    // NOVO: Incrementa count_views localmente (otimista) quando uma view é enfileirada
+    // ============================================================
+    const handleViewCounted = useCallback((postId) => {
+        const incrementViews = (posts) =>
+            posts.map((post) =>
+                String(post.post_id) === String(postId)
+                    ? { ...post, count_views: (post.count_views || 0) + 1 }
+                    : post
+            );
+        setFeed(incrementViews);
+    }, []);
+
+    const { observePost } = useCountViews({
+        userId,
+        token,
+        onViewCounted: handleViewCounted
+    });
 
     // ============================================================
     // NOVO: Checa token (vazio ou inválido) ao carregar a página
@@ -1246,15 +1267,12 @@ export default function ProfilePage() {
 
     // ============================================================
     // NOVO: Tela pública (token inválido ou vazio)
-    // Header replicado de SocialHeader, sem chamadas de auth.
-    // Qualquer clique redireciona para a raiz.
     // ============================================================
     if (tokenStatus === 'invalid') {
         const goHome = () => { window.location.href = '/'; };
 
         return (
             <div onClick={goHome} style={{ minHeight: '100vh' }}>
-                {/* Header visual igual ao SocialHeader (sem chamadas de token) */}
                 <header
                     style={{
                         display: "flex",
@@ -1681,7 +1699,14 @@ export default function ProfilePage() {
                             const commentMediaPreview = commentMediaPreviews[post.post_id];
 
                             return (
-                                <div key={post.post_id} ref={isLast ? lastPostRef : null} className="profile-item">
+                                <div
+                                    key={post.post_id}
+                                    ref={(el) => {
+                                        observePost(post.post_id, el);
+                                        if (isLast) lastPostRef(el);
+                                    }}
+                                    className="profile-item"
+                                >
                                     <div className="post-header">
                                         {post.is_repost ? (
                                             <>
@@ -1798,6 +1823,24 @@ export default function ProfilePage() {
                                                         {post.number_reposts || 0}
                                                     </>
                                                 )}
+                                            </Button>
+                                            <Button
+                                                color="dark"
+                                                size="sm"
+                                                className="views-button"
+                                                title="Visualizações"
+                                                style={{
+                                                    flex: 1,
+                                                    padding: '4px 8px',
+                                                    fontSize: '14px',
+                                                    minHeight: '32px',
+                                                    borderRadius: '20px',
+                                                    pointerEvents: 'none',
+                                                    opacity: 1
+                                                }}
+                                            >
+                                                <SiSimpleanalytics size={16} style={{ marginRight: '5px' }} />
+                                                {post.count_views || 0}
                                             </Button>
                                         </div>
                                     </div>

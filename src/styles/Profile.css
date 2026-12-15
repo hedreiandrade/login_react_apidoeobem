@@ -372,14 +372,37 @@ html {
     width: 100%;
 }
 
+/* ==================== BOTÕES DE AÇÃO DO POST ==================== */
 .like-button,
 .comment-button,
-.repost-button {
+.repost-button,
+.views-button {
     border-radius: 20px !important;
     padding: 4px 8px !important;
     font-size: 14px !important;
     min-height: 32px !important;
     flex: 1 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+.views-button {
+    background-color: #f8f9fa !important;
+    color: #6c757d !important;
+    border-color: #dee2e6 !important;
+    cursor: default !important;
+}
+
+.views-button:hover,
+.views-button:focus,
+.views-button:active {
+    background-color: #f8f9fa !important;
+    color: #6c757d !important;
+    border-color: #dee2e6 !important;
+    box-shadow: none !important;
+    transform: none !important;
 }
 
 /* Seção de comentários */

@@ -10,6 +10,7 @@ import { useHistory, Link } from 'react-router-dom';
 import { getVerifyToken } from "../../ultils/verifyToken";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
 import { FaPlay, FaSearch } from "react-icons/fa";
+import { ImEye } from "react-icons/im";
 
 const MURAL_CACHE_KEY = 'search_mural_cache_v1';
 const SCROLL_KEY = 'search_mural_scroll_y';
@@ -27,6 +28,46 @@ const getCachedMural = () => {
 const jumpTo = (top) => {
     try { window.scrollTo({ top, left: 0, behavior: 'instant' }); }
     catch { window.scrollTo(0, top); }
+};
+
+// Formata contagem de views igual ao Instagram:
+// 999            -> "999"
+// 1.000          -> "1K"
+// 25.700         -> "25.7K"
+// 213.000        -> "213K"
+// 999.400        -> "999K"
+// 999.500        -> "1M"    (evita "1000K")
+// 1.100.000      -> "1.1M"
+// 25.700.000     -> "25.7M"
+// 213.000.000    -> "213M"
+// 999.500.000    -> "1B"    (evita "1000M")
+// 1.234.567.890  -> "1.2B"
+// 25.700.000.000 -> "25.7B"
+const formatViews = (value) => {
+    const n = Number(value) || 0;
+    if (!isFinite(n) || n <= 0) return '0';
+    if (n < 1000) return String(Math.floor(n));
+
+    // < 100 → 1 casa decimal (25.7K); >= 100 → inteiro (213K)
+    const formatUnit = (val, suffix) => {
+        if (val < 100) {
+            return `${(Math.round(val * 10) / 10).toString().replace(/\.0$/, '')}${suffix}`;
+        }
+        return `${Math.round(val)}${suffix}`;
+    };
+
+    if (n < 1000000) {
+        const k = n / 1000;
+        if (k < 999.5) return formatUnit(k, 'K');
+    }
+
+    if (n < 1000000000) {
+        const m = n / 1000000;
+        if (m < 999.5) return formatUnit(m, 'M');
+    }
+
+    const b = n / 1000000000;
+    return formatUnit(b, 'B');
 };
 
 export default function Search() {
@@ -48,7 +89,7 @@ export default function Search() {
     // ===== mural =====
     const isReturningFromReels = !!sessionStorage.getItem(SCROLL_KEY);
     const initialCached = isReturningFromReels ? getCachedMural() : [];
-    
+
     if (!isReturningFromReels) {
         try { sessionStorage.removeItem(MURAL_CACHE_KEY); } catch { /* ignore */ }
     }
@@ -83,13 +124,13 @@ export default function Search() {
         if ('scrollRestoration' in window.history) {
             window.history.scrollRestoration = 'manual';
         }
-        
+
         // Remove travas de scroll que o Reels possa ter deixado
         document.body.style.overflow = '';
         document.documentElement.style.overflow = '';
 
         const savedY = sessionStorage.getItem(SCROLL_KEY);
-        
+
         if (!savedY) {
             setIsRestoringScroll(false);
             return;
@@ -99,7 +140,7 @@ export default function Search() {
 
         let attempts = 0;
         const maxAttempts = 300; // Tenta por até 3 segundos
-        
+
         const interval = setInterval(() => {
             attempts++;
             jumpTo(targetY);
@@ -107,7 +148,7 @@ export default function Search() {
             // Se chegou na posição exata ou esgotou as tentativas
             if (Math.abs(window.scrollY - targetY) <= 5 || attempts >= maxAttempts) {
                 clearInterval(interval);
-                
+
                 // Dá 50ms para o navegador "pintar" a tela e depois mostra
                 setTimeout(() => {
                     setIsRestoringScroll(false);
@@ -245,7 +286,7 @@ export default function Search() {
 
             if (response.data && response.data.data) {
                 const items = response.data.data;
-                
+
                 setMuralPosts(prev => {
                     const existingIds = new Set(prev.map(p => p.post_id));
                     const newPosts = items.filter(p => !existingIds.has(p.post_id));
@@ -290,12 +331,12 @@ export default function Search() {
 
     const handleOpenMuralPost = (index) => {
         goingToReelsRef.current = true;
-        
+
         // Salva a posição EXATA do scroll global no momento do clique
-        try { 
-            sessionStorage.setItem(SCROLL_KEY, String(window.scrollY)); 
+        try {
+            sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
         } catch { /* ignore */ }
-        
+
         history.push({
             pathname: '/reels-search',
             state: { initialPosts: muralPosts, startIndex: index }
@@ -308,9 +349,9 @@ export default function Search() {
     };
 
     return (
-        <div 
+        <div
             className="search-page-wrapper"
-            style={{ 
+            style={{
                 opacity: isRestoringScroll ? 0 : 1,
                 transition: 'opacity 0.15s ease-in'
             }}
@@ -385,6 +426,7 @@ export default function Search() {
                         <div className="search-mural-grid">
                             {muralPosts.map((post, index) => {
                                 const isVideo = isVideoMedia(post.media_link);
+                                const viewsCount = Number(post.count_views) || 0;
                                 return (
                                     <div
                                         key={post.post_id}
@@ -408,6 +450,14 @@ export default function Search() {
                                                 className="mural-media"
                                                 alt="Post"
                                             />
+                                        )}
+
+                                        {/* NOVO: Contador de visualizações (estilo Instagram) */}
+                                        {viewsCount > 0 && (
+                                            <div className="mural-views" aria-label={`${viewsCount} views`}>
+                                                <ImEye size={15} />
+                                                <span>{formatViews(viewsCount)}</span>
+                                            </div>
                                         )}
                                     </div>
                                 );

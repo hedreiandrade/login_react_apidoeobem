@@ -12,6 +12,8 @@ import { FaCommentDots, FaPlay, FaTimes, FaImage } from "react-icons/fa";
 import { BiRepost } from "react-icons/bi";
 import { BsArrowLeft } from "react-icons/bs";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
+import { SiSimpleanalytics } from "react-icons/si";
+import { useCountViews } from "../../hooks/useCountViews";
 
 export default function ReelsSearchPage() {
     useExpireToken();
@@ -84,10 +86,27 @@ export default function ReelsSearchPage() {
         commentsDataRef.current = commentsData;
     }, [commentsData]);
 
+    // ============================================================
+    // NOVO: Incrementa count_views localmente (otimista) quando uma view é enfileirada
+    // ============================================================
+    const handleViewCounted = useCallback((postId) => {
+        setReelsPosts(prev =>
+            prev.map(post =>
+                String(post.post_id) === String(postId)
+                    ? { ...post, count_views: (post.count_views || 0) + 1 }
+                    : post
+            )
+        );
+    }, []);
+
+    const { observePost } = useCountViews({
+        userId,
+        token,
+        onViewCounted: handleViewCounted
+    });
+
     // ======================== DESCRIÇÃO "SEE MORE" ========================
-    // Descrição "See more" (toggle)
     const [expandedDescriptions, setExpandedDescriptions] = useState({});
-    // { post_id: true } quando o texto realmente passa de 3 linhas
     const [truncatedDescriptions, setTruncatedDescriptions] = useState({});
 
     // proporção real de cada mídia { post_id: largura/altura } e tamanho da janela
@@ -106,8 +125,6 @@ export default function ReelsSearchPage() {
         setMediaRatios(prev => (prev[postId] === ratio ? prev : { ...prev, [postId]: ratio }));
     }, []);
 
-    // no desktop a mídia fica centralizada (object-fit: contain) com barras pretas
-    // nas laterais. Limita a largura do bloco de info até a borda esquerda da mídia.
     const getSideSpace = (postId) => {
         const ratio = mediaRatios[postId];
         if (!ratio || winSize.w <= 768) return null;
@@ -117,8 +134,6 @@ export default function ReelsSearchPage() {
         return sideSpace < 200 ? null : sideSpace;
     };
 
-    // mídia larga (horizontal) no desktop: não sobra faixa preta lateral,
-    // então o bloco de info fica sobre a mídia com largura limitada
     const isWideOverMedia = (postId) => {
         return !!mediaRatios[postId] && winSize.w > 768 && getSideSpace(postId) === null;
     };
@@ -134,8 +149,6 @@ export default function ReelsSearchPage() {
         return undefined;
     };
 
-    // distância (px) entre a base do reel e o topo real do footer.
-    // Mede o footer na tela em vez de usar um valor fixo, então funciona em qualquer tamanho.
     const [descBottom, setDescBottom] = useState(null);
 
     useEffect(() => {
@@ -146,14 +159,12 @@ export default function ReelsSearchPage() {
             const item = reelItemRefs.current[openId];
             if (!item) return;
 
-            // Elemento que está na base da janela (o footer, se estiver visível)
             const probe = document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 2);
             if (!probe || probe.closest('.reel-item') || probe.closest('.reel-description-overlay')) {
                 setDescBottom(null);
                 return;
             }
 
-            // Sobe na árvore procurando o container do footer (largura total, baixo e colado no fundo)
             let footerTop = null;
             let node = probe;
             while (node && node !== document.body) {
@@ -176,7 +187,6 @@ export default function ReelsSearchPage() {
         return () => cancelAnimationFrame(raf);
     }, [expandedDescriptions, winSize]);
 
-    // Card da descrição completa: largura até o início da mídia (desktop) + colado no footer
     const getDescriptionOverlayStyle = (postId) => {
         const style = {};
         const sideSpace = getSideSpace(postId);
@@ -185,7 +195,6 @@ export default function ReelsSearchPage() {
         return Object.keys(style).length ? style : undefined;
     };
 
-    // mede o <p> real: se o conteúdo é maior que a área visível (3 linhas), está truncado
     const measureDescriptions = useCallback(() => {
         setTruncatedDescriptions(prev => {
             let changed = false;
@@ -217,7 +226,6 @@ export default function ReelsSearchPage() {
         setExpandedDescriptions(prev => ({ ...prev, [postId]: !prev[postId] }));
     }, []);
 
-    // transforma URLs em links clicáveis
     const formatTextWithLinks = useCallback((text) => {
         if (!text || typeof text !== 'string') return text;
 
@@ -500,10 +508,10 @@ export default function ReelsSearchPage() {
             const endpoint = isCurrentlyLiked ? '/unLike' : '/like';
             const response = await apiFeed.post(endpoint, { post_id: postId, user_id: userId }, { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
             if (isMountedRef.current && response.data.status !== 401) {
-                setReelsPosts(prev => prev.map(post => post.post_id === postId ? { 
-                    ...post, 
-                    number_likes: isCurrentlyLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1, 
-                    user_has_liked: !isCurrentlyLiked 
+                setReelsPosts(prev => prev.map(post => post.post_id === postId ? {
+                    ...post,
+                    number_likes: isCurrentlyLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1,
+                    user_has_liked: !isCurrentlyLiked
                 } : post));
             }
         } catch (err) { if (isMountedRef.current) setError('Failed to like'); }
@@ -548,7 +556,6 @@ export default function ReelsSearchPage() {
         else { setExpandedComments(prev => ({ ...prev, [postId]: true })); await fetchComments(postId, 1); }
     }, [expandedComments, fetchComments]);
 
-    // ---------- Mídia nos comentários ----------
     const handleCommentMediaChange = useCallback((postId, e) => {
         const file = e.target.files[0];
         if (file) {
@@ -709,7 +716,6 @@ export default function ReelsSearchPage() {
         return <button className="reel-follow-btn reel-follow-primary-btn" onClick={() => followUser(targetUserId)}>Follow</button>;
     }, [userId, checkingFollowStatuses, followLoadingStates, followStatuses, followUser, unfollowUser]);
 
-    // ---------- Modal de imagem (comentários) ----------
     const renderImageModal = () => {
         if (!modalImage) return null;
         return (
@@ -764,12 +770,12 @@ export default function ReelsSearchPage() {
                     const displayPhoto = isRepost ? post.original_user_photo : post.photo;
                     const photo = isValidPhoto(displayPhoto) ? displayPhoto : getInitialsImage(displayName);
 
-                    const hasLiked = 
-                        post.user_has_liked === 1 || 
-                        post.user_has_liked === '1' || 
-                        post.user_has_liked === true || 
+                    const hasLiked =
+                        post.user_has_liked === 1 ||
+                        post.user_has_liked === '1' ||
+                        post.user_has_liked === true ||
                         post.user_has_liked === 'true';
-                    
+
                     const isLiking = likingPosts[post.post_id] || false;
                     const isCommenting = commentingPosts[post.post_id] || false;
                     const isCommentsExpanded = expandedComments[post.post_id] || false;
@@ -784,9 +790,7 @@ export default function ReelsSearchPage() {
                     const isVideo = isVideoMedia(post.media_link);
                     const commentMediaPreview = commentMediaPreviews[post.post_id];
 
-                    // Estado do "See more" da descrição
                     const isDescriptionExpanded = expandedDescriptions[post.post_id] || false;
-                    // usa a medição real do texto
                     const showSeeMore = truncatedDescriptions[post.post_id] === true;
 
                     return (
@@ -794,6 +798,7 @@ export default function ReelsSearchPage() {
                             key={post.post_id}
                             ref={el => {
                                 reelItemRefs.current[post.post_id] = el;
+                                observePost(post.post_id, el);
                                 if (isLast && lastReelRef) lastReelRef(el);
                             }}
                             className="reel-item"
@@ -842,6 +847,16 @@ export default function ReelsSearchPage() {
                                     <BiRepost size={34} color="#ffffff" />
                                     <span className="reel-action-count">{post.number_reposts || 0}</span>
                                 </button>
+
+                                {/* NOVO: Botão de visualizações (não clicável) */}
+                                <button
+                                    className="reel-action-btn"
+                                    title="Visualizações"
+                                    style={{ pointerEvents: 'none', cursor: 'default' }}
+                                >
+                                    <SiSimpleanalytics size={30} color="#ffffff" />
+                                    <span className="reel-action-count">{post.count_views || 0}</span>
+                                </button>
                             </div>
 
                             <div className="reel-info" style={getInfoStyle(post.post_id)}>
@@ -871,7 +886,6 @@ export default function ReelsSearchPage() {
 
                                 {post.description && (
                                     <>
-                                        {/* ref para medir se o texto passa de 3 linhas */}
                                         <p
                                             className="reel-description"
                                             ref={el => { descriptionRefs.current[post.post_id] = el; }}
@@ -894,7 +908,6 @@ export default function ReelsSearchPage() {
                                 )}
                             </div>
 
-                            {/* Overlay de descrição completa (toggle) */}
                             {isDescriptionExpanded && post.description && (
                                 <div
                                     className="reel-description-overlay"
@@ -973,7 +986,6 @@ export default function ReelsSearchPage() {
                                         )}
                                     </div>
 
-                                    {/* Preview da mídia selecionada */}
                                     {commentMediaPreview && (
                                         <div className="reel-comment-media-preview-wrap">
                                             <div className="reel-comment-media-preview">

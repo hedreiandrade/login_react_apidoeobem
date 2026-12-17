@@ -88,3 +88,50 @@ html {
     color: #1d9bf0;
     flex-shrink: 0;
 }
+
+/* Barra de busca de seguidores */
+.followers-search-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-bottom: 50px;
+}
+
+.followers-search-icon {
+    position: absolute;
+    left: 12px;
+    color: #888;
+    pointer-events: none;
+}
+
+.followers-search-input {
+    width: 100%;
+    padding: 10px 35px 10px 35px;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    outline: none;
+    font-size: 0.95rem;
+    background-color: #f7f7f7;
+    transition: border-color 0.2s, background-color 0.2s;
+}
+
+.followers-search-input:focus {
+    border-color: #0069D9;
+    background-color: #fff;
+}
+
+.followers-clear-btn {
+    position: absolute;
+    right: 10px;
+    background: none;
+    border: none;
+    font-size: 1.2rem;
+    color: #888;
+    cursor: pointer;
+    padding: 0 5px;
+    line-height: 1;
+}
+
+.followers-clear-btn:hover {
+    color: #333;
+}

@@ -15,6 +15,46 @@ import { RiVerifiedBadgeFill } from "react-icons/ri";
 import { SiSimpleanalytics } from "react-icons/si";
 import { useCountViews } from "../../hooks/useCountViews";
 
+// Formata contagem de views igual ao Instagram:
+// 999            -> "999"
+// 1.000          -> "1K"
+// 25.700         -> "25.7K"
+// 213.000        -> "213K"
+// 999.400        -> "999K"
+// 999.500        -> "1M"    (evita "1000K")
+// 1.100.000      -> "1.1M"
+// 25.700.000     -> "25.7M"
+// 213.000.000    -> "213M"
+// 999.500.000    -> "1B"    (evita "1000M")
+// 1.234.567.890  -> "1.2B"
+// 25.700.000.000 -> "25.7B"
+const formatViews = (value) => {
+    const n = Number(value) || 0;
+    if (!isFinite(n) || n <= 0) return '0';
+    if (n < 1000) return String(Math.floor(n));
+
+    // < 100 → 1 casa decimal (25.7K); >= 100 → inteiro (213K)
+    const formatUnit = (val, suffix) => {
+        if (val < 100) {
+            return `${(Math.round(val * 10) / 10).toString().replace(/\.0$/, '')}${suffix}`;
+        }
+        return `${Math.round(val)}${suffix}`;
+    };
+
+    if (n < 1000000) {
+        const k = n / 1000;
+        if (k < 999.5) return formatUnit(k, 'K');
+    }
+
+    if (n < 1000000000) {
+        const m = n / 1000000;
+        if (m < 999.5) return formatUnit(m, 'M');
+    }
+
+    const b = n / 1000000000;
+    return formatUnit(b, 'B');
+};
+
 export default function ReelsSearchPage() {
     useExpireToken();
     const location = useLocation();
@@ -835,17 +875,17 @@ export default function ReelsSearchPage() {
                             <div className="reel-actions">
                                 <button className="reel-action-btn" onClick={() => handleLike(post.post_id, post.number_likes, hasLiked)} disabled={isLiking}>
                                     <AiFillHeart size={32} color={hasLiked ? '#ed4956' : '#ffffff'} />
-                                    <span className="reel-action-count">{post.number_likes || 0}</span>
+                                    <span className="reel-action-count">{formatViews(post.number_likes) || 0}</span>
                                 </button>
 
                                 <button className="reel-action-btn" onClick={() => toggleComments(post.post_id)}>
                                     <FaCommentDots size={30} color="#ffffff" />
-                                    <span className="reel-action-count">{post.number_comments || 0}</span>
+                                    <span className="reel-action-count">{formatViews(post.number_comments) || 0}</span>
                                 </button>
 
                                 <button className="reel-action-btn" onClick={() => handleRepost(post.post_id, post.original_user_id || post.user_id, post.description, post.media_link)} disabled={isReposting}>
                                     <BiRepost size={34} color="#ffffff" />
-                                    <span className="reel-action-count">{post.number_reposts || 0}</span>
+                                    <span className="reel-action-count">{formatViews(post.number_reposts) || 0}</span>
                                 </button>
 
                                 {/* NOVO: Botão de visualizações (não clicável) */}
@@ -855,7 +895,7 @@ export default function ReelsSearchPage() {
                                     style={{ pointerEvents: 'none', cursor: 'default' }}
                                 >
                                     <SiSimpleanalytics size={30} color="#ffffff" />
-                                    <span className="reel-action-count">{post.count_views || 0}</span>
+                                    <span className="reel-action-count">{formatViews(post.count_views) || 0}</span>
                                 </button>
                             </div>
 

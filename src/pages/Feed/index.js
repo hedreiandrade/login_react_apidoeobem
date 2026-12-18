@@ -15,6 +15,46 @@ import { RiVerifiedBadgeFill } from "react-icons/ri";
 import { SiSimpleanalytics } from "react-icons/si";
 import { useCountViews } from "../../hooks/useCountViews";
 
+// Formata contagem de views igual ao Instagram:
+// 999            -> "999"
+// 1.000          -> "1K"
+// 25.700         -> "25.7K"
+// 213.000        -> "213K"
+// 999.400        -> "999K"
+// 999.500        -> "1M"    (evita "1000K")
+// 1.100.000      -> "1.1M"
+// 25.700.000     -> "25.7M"
+// 213.000.000    -> "213M"
+// 999.500.000    -> "1B"    (evita "1000M")
+// 1.234.567.890  -> "1.2B"
+// 25.700.000.000 -> "25.7B"
+const formatViews = (value) => {
+    const n = Number(value) || 0;
+    if (!isFinite(n) || n <= 0) return '0';
+    if (n < 1000) return String(Math.floor(n));
+
+    // < 100 → 1 casa decimal (25.7K); >= 100 → inteiro (213K)
+    const formatUnit = (val, suffix) => {
+        if (val < 100) {
+            return `${(Math.round(val * 10) / 10).toString().replace(/\.0$/, '')}${suffix}`;
+        }
+        return `${Math.round(val)}${suffix}`;
+    };
+
+    if (n < 1000000) {
+        const k = n / 1000;
+        if (k < 999.5) return formatUnit(k, 'K');
+    }
+
+    if (n < 1000000000) {
+        const m = n / 1000000;
+        if (m < 999.5) return formatUnit(m, 'M');
+    }
+
+    const b = n / 1000000000;
+    return formatUnit(b, 'B');
+};
+
 export default function FeedPage() {
     useExpireToken();
 
@@ -1411,7 +1451,7 @@ export default function FeedPage() {
                                                                     color: hasLiked ? '#dc3545' : '#6c757d'
                                                                 }}
                                                             />
-                                                            {post.number_likes || 0}
+                                                            {formatViews(post.number_likes) || 0}
                                                         </>
                                                     )}
                                                 </Button>
@@ -1429,7 +1469,7 @@ export default function FeedPage() {
                                                     }}
                                                 >
                                                     <FaCommentDots size={16} style={{ marginRight: '5px' }} />
-                                                    {post.number_comments || 0}
+                                                    {formatViews(post.number_comments) || 0}
                                                 </Button>
                                                 <Button
                                                     color="primary"
@@ -1456,7 +1496,7 @@ export default function FeedPage() {
                                                     ) : (
                                                         <>
                                                             <BiRepost size={16} style={{ marginRight: '5px' }} />
-                                                            {post.number_reposts || 0}
+                                                            {formatViews(post.number_reposts) || 0}
                                                         </>
                                                     )}
                                                 </Button>
@@ -1476,7 +1516,7 @@ export default function FeedPage() {
                                                     }}
                                                 >
                                                     <SiSimpleanalytics size={16} style={{ marginRight: '5px' }} />
-                                                    {post.count_views || 0}
+                                                    {formatViews(post.count_views) || 0}
                                                 </Button>
                                             </div>
                                         </div>
@@ -1784,7 +1824,7 @@ export default function FeedPage() {
                                                                     color: hasLiked ? '#dc3545' : '#6c757d'
                                                                 }}
                                                             />
-                                                            {post.number_likes || 0}
+                                                            {formatViews(post.number_likes) || 0}
                                                         </>
                                                     )}
                                                 </Button>
@@ -1802,7 +1842,7 @@ export default function FeedPage() {
                                                     }}
                                                 >
                                                     <FaCommentDots size={16} style={{ marginRight: '5px' }} />
-                                                    {post.number_comments || 0}
+                                                    {formatViews(post.number_comments) || 0}
                                                 </Button>
                                                 <Button
                                                     color="primary"
@@ -1829,7 +1869,7 @@ export default function FeedPage() {
                                                     ) : (
                                                         <>
                                                             <BiRepost size={16} style={{ marginRight: '5px' }} />
-                                                            {post.number_reposts || 0}
+                                                            {formatViews(post.number_reposts) || 0}
                                                         </>
                                                     )}
                                                 </Button>
@@ -1849,7 +1889,7 @@ export default function FeedPage() {
                                                     }}
                                                 >
                                                     <SiSimpleanalytics size={16} style={{ marginRight: '5px' }} />
-                                                    {post.count_views || 0}
+                                                    {formatViews(post.count_views) || 0}
                                                 </Button>
                                             </div>
                                         </div>
@@ -2157,7 +2197,7 @@ export default function FeedPage() {
                                                                     color: hasLiked ? '#dc3545' : '#6c757d'
                                                                 }}
                                                             />
-                                                            {post.number_likes || 0}
+                                                            {formatViews(post.number_likes) || 0}
                                                         </>
                                                     )}
                                                 </Button>
@@ -2175,7 +2215,7 @@ export default function FeedPage() {
                                                     }}
                                                 >
                                                     <FaCommentDots size={16} style={{ marginRight: '5px' }} />
-                                                    {post.number_comments || 0}
+                                                    {formatViews(post.number_comments) || 0}
                                                 </Button>
                                                 <Button
                                                     color="primary"
@@ -2202,7 +2242,7 @@ export default function FeedPage() {
                                                     ) : (
                                                         <>
                                                             <BiRepost size={16} style={{ marginRight: '5px' }} />
-                                                            {post.number_reposts || 0}
+                                                            {formatViews(post.number_reposts) || 0}
                                                         </>
                                                     )}
                                                 </Button>
@@ -2222,7 +2262,7 @@ export default function FeedPage() {
                                                     }}
                                                 >
                                                     <SiSimpleanalytics size={16} style={{ marginRight: '5px' }} />
-                                                    {post.count_views || 0}
+                                                    {formatViews(post.count_views) || 0}
                                                 </Button>
                                             </div>
                                         </div>
